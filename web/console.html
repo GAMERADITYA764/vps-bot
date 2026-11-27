@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__SERVER__ • console • __BRAND__</title>
+<meta name="robots" content="noindex, nofollow">
+<style>
+  :root {
+    --accent: __ACCENT__;
+    --bg: #131226;
+    --panel: #1b1a2e;
+    --line: #33315a;
+    --text: #e8e7f5;
+    --muted: #a5a2c9;
+    --ok: #3ddc97;
+    --warn: #ffc24b;
+    --bad: #ff5c7a;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; }
+  body {
+    display: flex; flex-direction: column; height: 100vh; color: var(--text);
+    font: 14px/1.55 ui-sans-serif, system-ui, "Segoe UI", Roboto, sans-serif;
+    background:
+      radial-gradient(900px 520px at 10% -10%, rgba(124,92,255,.28), transparent 60%),
+      radial-gradient(760px 460px at 95% 0%, rgba(76,141,255,.20), transparent 58%),
+      var(--bg);
+  }
+  header {
+    display: flex; align-items: center; gap: 12px; padding: 12px 16px;
+    border-bottom: 1px solid var(--line); background: rgba(27,26,46,.86);
+    backdrop-filter: blur(6px);
+  }
+  .logo {
+    width: 32px; height: 32px; border-radius: 10px; display: grid; place-items: center;
+    background: linear-gradient(140deg, var(--accent), #4c8dff); font-size: 16px;
+    box-shadow: 0 6px 20px rgba(124,92,255,.4);
+  }
+  h1 { font-size: .98rem; margin: 0; }
+  .sub { color: var(--muted); font-size: .76rem; margin: 1px 0 0; }
+  .spacer { flex: 1 1 auto; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px; padding: 5px 12px; border-radius: 999px;
+    border: 1px solid var(--line); background: rgba(19,18,38,.8); color: var(--muted);
+    font-size: .76rem; white-space: nowrap;
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+  .dot.ok { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+  .dot.bad { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
+  .dot.warn { background: var(--warn); }
+  button {
+    font: inherit; font-size: .8rem; color: var(--text); cursor: pointer;
+    background: rgba(124,92,255,.16); border: 1px solid var(--line);
+    padding: 6px 13px; border-radius: 9px; transition: background .15s, border-color .15s;
+  }
+  button:hover { background: rgba(124,92,255,.30); border-color: var(--accent); }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+
+  #screen {
+    flex: 1 1 auto; overflow-y: auto; padding: 14px 16px 6px; margin: 0;
+    background: rgba(11,10,22,.55);
+    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    font-size: 13px; line-height: 1.5; white-space: pre-wrap; word-break: break-word;
+    scrollbar-width: thin; scrollbar-color: var(--line) transparent;
+  }
+  #screen::-webkit-scrollbar { width: 9px; }
+  #screen::-webkit-scrollbar-thumb { background: var(--line); border-radius: 9px; }
+  .l-prompt { color: #b6a6ff; }
+  .l-cmd { color: #ffffff; font-weight: 600; }
+  .l-out { color: #d7d5ee; }
+  .l-err { color: var(--bad); }
+  .l-dim { color: var(--muted); }
+  .l-ok { color: var(--ok); }
+  .l-warn { color: var(--warn); }
+  .c0 { color: #d7d5ee; } .c1 { color: var(--bad); } .c2 { color: var(--ok); }
+  .c3 { color: var(--warn); } .c4 { color: #6fa8ff; } .c5 { color: #c77dff; }
+  .c6 { color: #37c8e8; } .c7 { color: #f2f1fb; }
+  .b1 { font-weight: 700; } .b4 { text-decoration: underline; }
+
+  footer { display: flex; gap: 10px; align-items: center; padding: 10px 16px;
+           border-top: 1px solid var(--line); background: rgba(27,26,46,.86); }
+  #promptLabel { color: #b6a6ff; font-family: ui-monospace, Menlo, Consolas, monospace;
+                 font-size: 13px; white-space: nowrap; }
+  #input {
+    flex: 1 1 auto; min-width: 60px; background: transparent; border: 0; outline: 0;
+    color: #fff; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 13.5px; padding: 6px 2px; caret-color: var(--accent);
+  }
+  #input:disabled { opacity: .5; }
+
+  /* PIN gate */
+  #gate {
+    position: fixed; inset: 0; display: grid; place-items: center; z-index: 10;
+    background: rgba(11,10,22,.86); backdrop-filter: blur(5px);
+  }
+  #gate[hidden] { display: none; }
+  .gate-card {
+    width: min(380px, calc(100vw - 34px)); padding: 26px; text-align: center;
+    background: linear-gradient(180deg, #2b2a47, #23223a); border: 1px solid var(--line);
+    border-radius: 18px; box-shadow: 0 22px 60px rgba(0,0,0,.55);
+  }
+  .gate-card h2 { margin: 0 0 6px; font-size: 1.08rem; }
+  .gate-card p { margin: 0 0 18px; color: var(--muted); font-size: .85rem; }
+  #pin {
+    width: 100%; text-align: center; letter-spacing: .55em; font-size: 1.35rem;
+    padding: 12px; border-radius: 12px; border: 1px solid var(--line);
+    background: rgba(11,10,22,.7); color: #fff; outline: 0;
+    font-family: ui-monospace, Menlo, Consolas, monospace;
+  }
+  #pin:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(124,92,255,.22); }
+  .gate-card button { width: 100%; margin-top: 14px; padding: 11px; font-size: .92rem;
+                      background: linear-gradient(140deg, var(--accent), #4c8dff);
+                      border: 0; font-weight: 600; }
+  #gateError { color: var(--bad); font-size: .82rem; min-height: 1.2em; margin: 12px 0 0; }
+  .brand { margin-top: 18px; color: var(--muted); font-size: .74rem; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">🌐</div>
+  <div>
+    <h1 id="title">__SERVER__</h1>
+    <p class="sub">__BRAND__ • browser console</p>
+  </div>
+  <div class="spacer"></div>
+  <span class="pill"><span class="dot" id="dot"></span><span id="state">connecting…</span></span>
+  <span class="pill" id="modePill">__MODE__</span>
+  <span class="pill" id="timer">—</span>
+  <button id="clearBtn" title="Clear the screen">Clear</button>
+  <button id="exitBtn" title="Close this console">Close</button>
+</header>
+
+<pre id="screen" aria-live="polite"></pre>
+
+<footer>
+  <span id="promptLabel">root@__SERVER__:~$</span>
+  <input id="input" autocomplete="off" autocapitalize="off" spellcheck="false"
+         aria-label="Console command" disabled>
+</footer>
+
+<div id="gate">
+  <div class="gate-card">
+    <h2>🔐 Console PIN</h2>
+    <p>This link is protected. Enter the 6-digit PIN that Discord sent you with the link.</p>
+    <input id="pin" inputmode="numeric" maxlength="6" placeholder="••••••" aria-label="PIN">
+    <button id="unlockBtn">Unlock console</button>
+    <p id="gateError"></p>
+    <div class="brand">__BRAND__ • __CREDIT__</div>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+const TOKEN = "__TOKEN__";
+const NEEDS_PIN = __PIN__ === "true";
+const INTERACTIVE = "__MODE__" === "interactive";
+
+const screen = document.getElementById("screen");
+const input = document.getElementById("input");
+const promptLabel = document.getElementById("promptLabel");
+const dot = document.getElementById("dot");
+const stateLabel = document.getElementById("state");
+const timer = document.getElementById("timer");
+const gate = document.getElementById("gate");
+const pinField = document.getElementById("pin");
+const gateError = document.getElementById("gateError");
+
+let socket = null;
+let prompt = `root@__SERVER__:~$ `;
+let busy = false;
+let closed = false;
+let history = [];
+let historyAt = -1;
+let secondsLeft = 0;
+let timerTask = null;
+let reconnects = 0;
+
+/* ── rendering ─────────────────────────────────────────────────────────── */
+
+const PALETTE = {
+  30: "c0", 31: "c1", 32: "c2", 33: "c3", 34: "c4", 35: "c5", 36: "c6", 37: "c7",
+  90: "l-dim", 91: "c1", 92: "c2", 93: "c3", 94: "c4", 95: "c5", 96: "c6", 97: "c7",
+};
+
+function escapeHtml(text) {
+  return String(text).replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+}
+
+/** Turn a chunk of output into HTML, honouring basic SGR colours. */
+function ansiToHtml(text) {
+  let open = false;
+  let classes = [];
+  let out = "";
+  const parts = String(text).split(/\x1b\[([0-9;]*)m/);
+  for (let i = 0; i < parts.length; i += 2) {
+    const chunk = parts[i];
+    if (chunk) {
+      out += open
+        ? `<span class="${classes.join(" ")}">${escapeHtml(chunk)}</span>`
+        : escapeHtml(chunk);
+    }
+    const codes = (parts[i + 1] || "").split(";").filter(Boolean).map(Number);
+    if (!codes.length) continue;
+    for (const code of codes) {
+      if (code === 0) { classes = []; open = false; }
+      else if (code === 1) { classes.push("b1"); open = true; }
+      else if (code === 4) { classes.push("b4"); open = true; }
+      else if (PALETTE[code]) { classes.push(PALETTE[code]); open = true; }
+    }
+  }
+  return out;
+}
+
+function write(text, className) {
+  const line = document.createElement("div");
+  if (className) line.className = className;
+  line.innerHTML = ansiToHtml(String(text == null ? "" : text).replace(/\r\n/g, "\n"));
+  screen.appendChild(line);
+  while (screen.childElementCount > 1400) screen.removeChild(screen.firstChild);
+  screen.scrollTop = screen.scrollHeight;
+}
+
+function writeRaw(html) {
+  const line = document.createElement("div");
+  line.innerHTML = html;
+  screen.appendChild(line);
+  screen.scrollTop = screen.scrollHeight;
+}
+
+function setStatus(kind, text) {
+  dot.className = "dot" + (kind ? " " + kind : "");
+  stateLabel.textContent = text;
+}
+
+function setPrompt(text) {
+  if (text) prompt = text;
+  promptLabel.textContent = prompt;
+}
+
+/* ── transport ─────────────────────────────────────────────────────────── */
+
+function connect() {
+  if (closed) return;
+  const scheme = location.protocol === "https:" ? "wss:" : "ws:";
+  setStatus("warn", "connecting…");
+  try {
+    socket = new WebSocket(`${scheme}//${location.host}/ws/${TOKEN}`);
+  } catch (error) {
+    useRest();
+    return;
+  }
+
+  socket.onopen = () => {
+    reconnects = 0;
+    setStatus("ok", INTERACTIVE ? "connected • pty" : "connected");
+  };
+
+  socket.onmessage = (event) => {
+    let payload;
+    try { payload = JSON.parse(event.data); } catch (error) { return; }
+    handle(payload);
+  };
+
+  socket.onerror = () => setStatus("bad", "connection error");
+
+  socket.onclose = () => {
+    if (closed) return;
+    socket = null;
+    if (reconnects < 2) {
+      reconnects += 1;
+      setStatus("warn", "reconnecting…");
+      setTimeout(connect, 1200 * reconnects);
+    } else {
+      setStatus("bad", "disconnected");
+      write("Connection lost. The link may have expired — ask for a new one in Discord.",
+            "l-err");
+      lock("Link closed");
+    }
+  };
+}
+
+function handle(payload) {
+  switch (payload.type) {
+    case "hello":
+      if (payload.server) document.getElementById("title").textContent = payload.server;
+      if (payload.seconds_left) startTimer(payload.seconds_left);
+      if (payload.banner) write(payload.banner.trimEnd(), "l-dim");
+      if (payload.unlocked) unlock();
+      break;
+    case "locked":
+      gate.hidden = false;
+      input.disabled = true;
+      if (payload.prompt) write(payload.prompt, "l-warn");
+      break;
+    case "unlocked":
+      unlock();
+      if (payload.data) write(payload.data, "l-out");
+      break;
+    case "output":
+      write(payload.data, "l-out");
+      break;
+    case "error":
+      write(payload.data, "l-err");
+      break;
+    case "busy":
+      busy = true;
+      input.disabled = true;
+      setStatus("warn", "running…");
+      break;
+    case "prompt":
+      busy = false;
+      input.disabled = false;
+      setPrompt(payload.data);
+      setStatus("ok", INTERACTIVE ? "connected • pty" : "connected");
+      input.focus();
+      break;
+    case "pong":
+      break;
+    case "closed":
+      closed = true;
+      write(`Console closed${payload.reason ? " (" + payload.reason + ")" : ""}.`, "l-warn");
+      lock("Closed");
+      break;
+    default:
+      if (payload.data) write(payload.data, "l-out");
+  }
+}
+
+/** Fallback when WebSockets are blocked: one REST call per command. */
+let restMode = false;
+function useRest() {
+  restMode = true;
+  setStatus("warn", "line mode (no websocket)");
+  write("WebSockets are unavailable, so this console falls back to single requests. " +
+        "Everything still works, one command at a time.", "l-dim");
+  unlock();
+}
+
+async function restRun(command) {
+  busy = true;
+  input.disabled = true;
+  setStatus("warn", "running…");
+  try {
+    const response = await fetch(`api/exec/${TOKEN}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ command }),
+    });
+    const payload = await response.json();
+    if (payload.output) write(payload.output, payload.ok ? "l-out" : "l-err");
+    if (!payload.ok && !payload.output) write(payload.error || "command failed", "l-err");
+    if (payload.uses_left !== undefined && payload.uses_left <= 0) {
+      write("This link has no uses left — request a new one in Discord.", "l-warn");
+      lock("Used up");
+      return;
+    }
+  } catch (error) {
+    write("Request failed: " + error.message, "l-err");
+  } finally {
+    busy = false;
+    input.disabled = false;
+    setStatus("ok", "connected");
+    input.focus();
+  }
+}
+
+function send(command) {
+  if (restMode) { restRun(command); return; }
+  if (!socket || socket.readyState !== WebSocket.OPEN) {
+    write("Not connected.", "l-err");
+    return;
+  }
+  socket.send(JSON.stringify({ type: "input", data: command }));
+}
+
+/* ── gate / timer ──────────────────────────────────────────────────────── */
+
+function unlock() {
+  gate.hidden = true;
+  input.disabled = false;
+  input.focus();
+}
+
+function lock(reason) {
+  input.disabled = true;
+  setStatus("bad", reason || "locked");
+  if (timerTask) clearInterval(timerTask);
+}
+
+async function submitPin() {
+  const pin = pinField.value.trim();
+  if (!pin) { gateError.textContent = "Enter the PIN first."; return; }
+  gateError.textContent = "";
+  try {
+    const response = await fetch(`api/unlock/${TOKEN}`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ pin }),
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (response.ok && payload.ok) {
+      if (socket && socket.readyState === WebSocket.OPEN) {
+        socket.send(JSON.stringify({ type: "unlock", pin }));
+      }
+      unlock();
+      write("PIN accepted.", "l-ok");
+      send("help");
+    } else {
+      gateError.textContent = payload.error === "wrong pin"
+        ? "Wrong PIN — check the message Discord sent you."
+        : "This link is no longer valid.";
+      pinField.value = "";
+      pinField.focus();
+    }
+  } catch (error) {
+    gateError.textContent = "Could not reach the bot: " + error.message;
+  }
+}
+
+function startTimer(seconds) {
+  secondsLeft = Math.max(0, Math.floor(seconds));
+  if (timerTask) clearInterval(timerTask);
+  const paint = () => {
+    const minutes = Math.floor(secondsLeft / 60);
+    const rest = secondsLeft % 60;
+    timer.textContent = `${minutes}:${String(rest).padStart(2, "0")} left`;
+    if (secondsLeft <= 60) timer.style.color = "var(--bad)";
+  };
+  paint();
+  timerTask = setInterval(() => {
+    secondsLeft = Math.max(0, secondsLeft - 1);
+    paint();
+    if (secondsLeft === 0) {
+      write("This link expired. Ask for a new one in Discord.", "l-warn");
+      lock("Expired");
+    }
+  }, 1000);
+}
+
+/* ── input handling ────────────────────────────────────────────────────── */
+
+input.addEventListener("keydown", (event) => {
+  if (event.key === "Enter") {
+    const command = input.value;
+    input.value = "";
+    if (!command.trim()) { send(""); return; }
+    history.push(command);
+    history = history.slice(-80);
+    historyAt = history.length;
+    writeRaw(`<span class="l-prompt">${escapeHtml(prompt)}</span>` +
+             `<span class="l-cmd">${escapeHtml(command)}</span>`);
+    if (command.trim().toLowerCase() === "clear") { screen.innerHTML = ""; return; }
+    send(command);
+    event.preventDefault();
+  } else if (event.key === "ArrowUp") {
+    if (historyAt > 0) { historyAt -= 1; input.value = history[historyAt] || ""; }
+    event.preventDefault();
+  } else if (event.key === "ArrowDown") {
+    if (historyAt < history.length - 1) { historyAt += 1; input.value = history[historyAt] || ""; }
+    else { historyAt = history.length; input.value = ""; }
+    event.preventDefault();
+  } else if (event.key === "l" && event.ctrlKey) {
+    screen.innerHTML = "";
+    event.preventDefault();
+  }
+});
+
+document.getElementById("clearBtn").addEventListener("click", () => { screen.innerHTML = ""; });
+document.getElementById("exitBtn").addEventListener("click", () => {
+  if (socket && socket.readyState === WebSocket.OPEN) {
+    socket.send(JSON.stringify({ type: "exit" }));
+  }
+  closed = true;
+  write("Console closed. You can close this tab.", "l-dim");
+  lock("Closed");
+});
+document.getElementById("unlockBtn").addEventListener("click", submitPin);
+pinField.addEventListener("keydown", (event) => { if (event.key === "Enter") submitPin(); });
+screen.addEventListener("click", () => { if (!input.disabled) input.focus(); });
+
+/* keep the socket alive through proxies that drop idle connections */
+setInterval(() => {
+  if (socket && socket.readyState === WebSocket.OPEN && !busy) {
+    socket.send(JSON.stringify({ type: "ping" }));
+  }
+}, 20000);
+
+/* ── boot ──────────────────────────────────────────────────────────────── */
+
+(async function boot() {
+  if (!NEEDS_PIN) gate.hidden = true;
+  try {
+    const response = await fetch(`api/session/${TOKEN}`, { cache: "no-store" });
+    if (!response.ok) {
+      write("This console link is no longer valid. Request a new one in Discord " +
+            "(Web SSH button, or !webssh).", "l-err");
+      lock("Expired");
+      return;
+    }
+    const session = await response.json();
+    if (session.server) {
+      document.getElementById("title").textContent = session.server;
+      setPrompt(`root@${session.server}:~$ `);
+    }
+    if (session.expires_in) startTimer(session.expires_in);
+    document.getElementById("modePill").textContent =
+      session.interactive ? "interactive pty" : "line mode";
+    if (!session.needs_pin) unlock();
+  } catch (error) {
+    write("Could not reach the bot (" + error.message + ").", "l-err");
+  }
+  connect();
+})();
+</script>
+</body>
+</html>
