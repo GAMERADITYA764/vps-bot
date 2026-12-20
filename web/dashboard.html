@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__BRAND__ • live dashboard</title>
+<meta name="description" content="__TAGLINE__">
+<style>
+  :root {
+    --accent: __ACCENT__;
+    --accent2: __ACCENT2__;
+    --bg: __BG__;
+    --panel: #23223a;
+    --panel2: #2b2a47;
+    --line: #3a3860;
+    --text: #e8e7f5;
+    --muted: #a5a2c9;
+    --ok: #3ddc97;
+    --warn: #ffc24b;
+    --bad: #ff5c7a;
+    --radius: 16px;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    min-height: 100vh;
+    color: var(--text);
+    font: 15px/1.6 ui-sans-serif, system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background:
+      radial-gradient(1100px 620px at 12% -8%, rgba(124,92,255,.30), transparent 62%),
+      radial-gradient(900px 560px at 92% 4%, rgba(76,141,255,.24), transparent 60%),
+      linear-gradient(180deg, #16152a 0%, var(--bg) 42%, #131226 100%);
+    background-attachment: fixed;
+  }
+  a { color: var(--accent2); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  code, .mono {
+    font-family: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    font-size: .88em;
+  }
+  .wrap { max-width: 1180px; margin: 0 auto; padding: 28px 20px 64px; }
+
+  /* ── header ─────────────────────────────────────────── */
+  header { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin-bottom: 22px; }
+  .logo {
+    width: 46px; height: 46px; border-radius: 13px; display: grid; place-items: center;
+    font-size: 22px; background: linear-gradient(140deg, var(--accent), var(--accent2));
+    box-shadow: 0 8px 26px rgba(124,92,255,.45);
+  }
+  h1 { font-size: 1.32rem; margin: 0; letter-spacing: .2px; }
+  .sub { color: var(--muted); font-size: .84rem; margin: 2px 0 0; }
+  .spacer { flex: 1 1 auto; }
+  .live {
+    display: inline-flex; align-items: center; gap: 8px; padding: 7px 14px;
+    border: 1px solid var(--line); border-radius: 999px; background: rgba(35,34,58,.72);
+    font-size: .8rem; color: var(--muted);
+  }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--ok);
+         box-shadow: 0 0 0 0 rgba(61,220,151,.55); animation: pulse 2.2s infinite; }
+  .dot.bad { background: var(--bad); box-shadow: 0 0 0 0 rgba(255,92,122,.55); }
+  .dot.warn { background: var(--warn); }
+  @keyframes pulse {
+    0% { box-shadow: 0 0 0 0 rgba(124,92,255,.5); }
+    70% { box-shadow: 0 0 0 11px rgba(124,92,255,0); }
+    100% { box-shadow: 0 0 0 0 rgba(124,92,255,0); }
+  }
+
+  /* ── cards ──────────────────────────────────────────── */
+  .grid { display: grid; gap: 16px; }
+  .stats { grid-template-columns: repeat(auto-fit, minmax(158px, 1fr)); margin-bottom: 18px; }
+  .card {
+    background: linear-gradient(180deg, rgba(43,42,71,.92), rgba(35,34,58,.92));
+    border: 1px solid var(--line); border-radius: var(--radius); padding: 16px 18px;
+    box-shadow: 0 12px 34px rgba(10,8,26,.35);
+  }
+  .stat .k { color: var(--muted); font-size: .74rem; text-transform: uppercase;
+             letter-spacing: .09em; margin: 0 0 6px; }
+  .stat .v { font-size: 1.6rem; font-weight: 650; line-height: 1.1; margin: 0; }
+  .stat .n { color: var(--muted); font-size: .78rem; margin: 5px 0 0; }
+  h2 { font-size: .82rem; text-transform: uppercase; letter-spacing: .1em;
+       color: var(--muted); margin: 26px 0 12px; font-weight: 600; }
+
+  /* ── meters ─────────────────────────────────────────── */
+  .meter { height: 8px; border-radius: 999px; background: #1b1a2e; overflow: hidden;
+           border: 1px solid rgba(255,255,255,.05); }
+  .meter > i { display: block; height: 100%; border-radius: 999px;
+               background: linear-gradient(90deg, var(--accent), var(--accent2));
+               transition: width .6s cubic-bezier(.4,0,.2,1); }
+  .meter.ok > i { background: linear-gradient(90deg, #2bb673, var(--ok)); }
+  .meter.warn > i { background: linear-gradient(90deg, #d99a2b, var(--warn)); }
+  .meter.bad > i { background: linear-gradient(90deg, #d3405c, var(--bad)); }
+  .row { display: flex; align-items: center; gap: 10px; }
+  .row .lbl { width: 46px; color: var(--muted); font-size: .78rem; }
+  .row .meter { flex: 1 1 auto; }
+  .row .val { width: 52px; text-align: right; font-size: .82rem; }
+
+  /* ── nodes ──────────────────────────────────────────── */
+  .nodes { grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); }
+  .node { position: relative; overflow: hidden; }
+  .node::before {
+    content: ""; position: absolute; inset: 0 auto 0 0; width: 3px;
+    background: linear-gradient(180deg, var(--accent), var(--accent2));
+  }
+  .node.off::before { background: linear-gradient(180deg, #d3405c, var(--bad)); }
+  .node.maint::before { background: linear-gradient(180deg, #d99a2b, var(--warn)); }
+  .nhead { display: flex; align-items: center; gap: 9px; margin-bottom: 4px; }
+  .nhead b { font-size: 1.02rem; }
+  .badge {
+    font-size: .68rem; padding: 3px 9px; border-radius: 999px; letter-spacing: .05em;
+    border: 1px solid var(--line); background: rgba(27,26,46,.8); color: var(--muted);
+    text-transform: uppercase; font-weight: 600;
+  }
+  .badge.on { color: #0d2b1e; background: var(--ok); border-color: transparent; }
+  .badge.off { color: #2b0d14; background: var(--bad); border-color: transparent; }
+  .badge.deg { color: #2b2107; background: var(--warn); border-color: transparent; }
+  .badge.ts { color: #cfe9ff; border-color: #35536f; background: rgba(55,200,232,.12); }
+  .nmeta { color: var(--muted); font-size: .8rem; margin: 0 0 12px; }
+  .nmeters { display: grid; gap: 7px; margin-bottom: 12px; }
+  .nfoot { display: flex; flex-wrap: wrap; gap: 8px 16px; color: var(--muted);
+           font-size: .78rem; border-top: 1px solid var(--line); padding-top: 10px; }
+  .nfoot b { color: var(--text); font-weight: 600; }
+
+  /* ── sparkline + misc ───────────────────────────────── */
+  .two { grid-template-columns: repeat(auto-fit, minmax(290px, 1fr)); }
+  svg { width: 100%; height: 92px; display: block; }
+  .kv { display: grid; grid-template-columns: auto 1fr; gap: 7px 16px; font-size: .86rem; }
+  .kv .k { color: var(--muted); }
+  .note {
+    border-left: 3px solid var(--warn); background: rgba(255,194,75,.09);
+    padding: 10px 14px; border-radius: 0 10px 10px 0; color: #f4e2b8; font-size: .85rem;
+    margin-top: 14px;
+  }
+  .empty { color: var(--muted); font-size: .9rem; padding: 22px; text-align: center; }
+  footer {
+    margin-top: 34px; padding-top: 18px; border-top: 1px solid var(--line);
+    color: var(--muted); font-size: .8rem; display: flex; flex-wrap: wrap; gap: 10px 18px;
+  }
+  .skeleton { opacity: .45; }
+  @media (max-width: 560px) { .wrap { padding: 18px 13px 46px; } h1 { font-size: 1.14rem; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div class="logo">🖧</div>
+    <div>
+      <h1>__BRAND__</h1>
+      <p class="sub">__TAGLINE__</p>
+    </div>
+    <div class="spacer"></div>
+    <div class="live"><span class="dot" id="dot"></span><span id="liveText">connecting…</span></div>
+  </header>
+
+  <section class="grid stats" id="stats"></section>
+
+  <h2>Nodes</h2>
+  <section class="grid nodes" id="nodes"></section>
+
+  <h2>Cluster</h2>
+  <section class="grid two">
+    <div class="card">
+      <div class="kv" id="clusterKv"></div>
+      <div class="note" id="simNote" hidden>
+        🧪 Health checks are <b>simulated</b> (<code>SIMULATED_HEALTH_CHECK=true</code>), so node
+        states move on their own until real hardware is wired up.
+      </div>
+    </div>
+    <div class="card">
+      <div class="row" style="margin-bottom:12px">
+        <span class="lbl">CPU</span><div class="meter" id="mCpu"><i style="width:0%"></i></div>
+        <span class="val" id="vCpu">—</span>
+      </div>
+      <div class="row" style="margin-bottom:12px">
+        <span class="lbl">RAM</span><div class="meter" id="mRam"><i style="width:0%"></i></div>
+        <span class="val" id="vRam">—</span>
+      </div>
+      <div class="row" style="margin-bottom:14px">
+        <span class="lbl">DISK</span><div class="meter" id="mDisk"><i style="width:0%"></i></div>
+        <span class="val" id="vDisk">—</span>
+      </div>
+      <div class="k" style="color:var(--muted);font-size:.74rem;text-transform:uppercase;
+           letter-spacing:.09em;margin-bottom:6px">CPU history</div>
+      <svg id="spark" viewBox="0 0 300 92" preserveAspectRatio="none" aria-hidden="true"></svg>
+    </div>
+  </section>
+
+  <h2>Manage from Discord</h2>
+  <div class="card">
+    <div class="kv">
+      <span class="k">Deploy a server</span><span><code>__PREFIX__deploy</code> — or press <b>🚀 Deploy</b> on the dashboard</span>
+      <span class="k">Start / stop / restart</span><span><b>▶️ ⏹️ 🔄</b> buttons on the live dashboard</span>
+      <span class="k">SSH details</span><span><code>__PREFIX__ssh</code> — sent to you by DM</span>
+      <span class="k">Browser terminal</span><span><b>🌐 Web SSH</b> button, or <code>__PREFIX__webssh</code></span>
+      <span class="k">Port forwarding</span><span><code>__PREFIX__forward 25565</code> or the <b>🔌 Ports</b> panel</span>
+      <span class="k">Everything else</span><span><code>__PREFIX__help</code></span>
+    </div>
+    <p class="sub" style="margin-top:12px">
+      This page is read-only by design: it shows cluster state, while every action stays in
+      Discord where your identity and plan are already checked.
+    </p>
+  </div>
+
+  <footer>
+    <span>__BRAND__ v__VERSION__</span>
+    <span>__CREDIT__</span>
+    <span id="stamp">—</span>
+  </footer>
+</div>
+
+<script>
+"use strict";
+
+const REFRESH_MS = 5000;
+const $ = (id) => document.getElementById(id);
+
+function meterClass(pct) {
+  if (pct >= 90) return "bad";
+  if (pct >= 70) return "warn";
+  return "ok";
+}
+
+function setMeter(barId, valId, pct) {
+  const bar = $(barId);
+  const value = Math.max(0, Math.min(100, Number(pct) || 0));
+  bar.className = "meter " + meterClass(value);
+  bar.firstElementChild.style.width = value.toFixed(1) + "%";
+  $(valId).textContent = value.toFixed(0) + "%";
+}
+
+function stat(key, value, note) {
+  return `<div class="card stat"><p class="k">${key}</p><p class="v">${value}</p>` +
+         `<p class="n">${note || ""}</p></div>`;
+}
+
+function escapeHtml(text) {
+  return String(text == null ? "" : text)
+    .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;").replaceAll("'", "&#39;");
+}
+
+function statusBadge(node) {
+  const status = String(node.status || "unknown").toLowerCase();
+  if (status === "online") return `<span class="badge on">● online</span>`;
+  if (status === "degraded") return `<span class="badge deg">● degraded</span>`;
+  if (status === "offline") return `<span class="badge off">● offline</span>`;
+  if (status === "maintenance") return `<span class="badge deg">● maintenance</span>`;
+  return `<span class="badge">● ${escapeHtml(status)}</span>`;
+}
+
+function sparkline(history) {
+  const svg = $("spark");
+  const points = (history || []).map((row) => Number(row.cpu) || 0);
+  if (points.length < 2) {
+    svg.innerHTML = `<text x="150" y="50" text-anchor="middle" fill="#a5a2c9"
+      font-size="12" font-family="ui-sans-serif,system-ui">collecting samples…</text>`;
+    return;
+  }
+  const width = 300, height = 92, pad = 6;
+  const step = (width - pad * 2) / (points.length - 1);
+  const y = (v) => height - pad - (Math.max(0, Math.min(100, v)) / 100) * (height - pad * 2);
+  const line = points.map((v, i) => `${(pad + i * step).toFixed(1)},${y(v).toFixed(1)}`).join(" ");
+  const area = `${pad},${height - pad} ${line} ${(pad + (points.length - 1) * step).toFixed(1)},${height - pad}`;
+  svg.innerHTML = `
+    <defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="var(--accent)" stop-opacity=".45"/>
+      <stop offset="100%" stop-color="var(--accent)" stop-opacity="0"/>
+    </linearGradient></defs>
+    <line x1="${pad}" y1="${y(50)}" x2="${width - pad}" y2="${y(50)}"
+          stroke="#3a3860" stroke-width="1" stroke-dasharray="3 4"/>
+    <polygon points="${area}" fill="url(#g)"/>
+    <polyline points="${line}" fill="none" stroke="var(--accent2)" stroke-width="2"
+              stroke-linejoin="round" stroke-linecap="round"/>`;
+}
+
+function render(data) {
+  const totals = data.totals || {};
+  const load = data.load || {};
+  const bot = data.bot || {};
+  const nodes = data.nodes || [];
+
+  $("stats").innerHTML = [
+    stat("Nodes online", `${totals.online || 0}<span style="color:var(--muted);font-size:1rem">/${totals.nodes || 0}</span>`,
+         escapeHtml(data.health_line || "")),
+    stat("Servers", totals.servers || 0,
+         `🟢 ${totals.running || 0} running • 🟡 ${totals.suspended || 0} suspended`),
+    stat("Port forwards", totals.forwards || 0,
+         `${Math.round(data.tailscale_coverage || 0)}% of nodes on Tailscale`),
+    stat("Members", totals.users || 0,
+         `${escapeHtml((data.mode || {}).label || "")} mode`),
+    stat("Bot uptime", humanDuration(bot.uptime_seconds),
+         `gateway ${Math.round(bot.gateway_ms || 0)} ms`),
+  ].join("");
+
+  $("nodes").innerHTML = nodes.length ? nodes.map((node) => {
+    const off = String(node.status).toLowerCase() === "offline";
+    const maint = !!node.maintenance || String(node.status).toLowerCase() === "maintenance";
+    const types = (node.types || []).map((t) => String(t).toUpperCase()).join(" + ");
+    const capacity = node.max_servers
+      ? `${node.servers}/${node.max_servers}`
+      : `${node.servers}/∞`;
+    return `
+    <div class="card node ${off ? "off" : ""} ${maint ? "maint" : ""}">
+      <div class="nhead"><b>${escapeHtml(node.name)}</b>${statusBadge(node)}
+        ${node.tailscale ? '<span class="badge ts">🔒 tailscale</span>' : ""}</div>
+      <p class="nmeta"><code>${escapeHtml(node.host)}</code> • ${escapeHtml(types)} •
+        ${escapeHtml(String(node.driver || "").toUpperCase())}${node.region ? " • " + escapeHtml(node.region) : ""}</p>
+      <div class="nmeters">
+        <div class="row"><span class="lbl">CPU</span>
+          <div class="meter ${meterClass(node.cpu)}"><i style="width:${Math.min(100, node.cpu || 0)}%"></i></div>
+          <span class="val">${Math.round(node.cpu || 0)}%</span></div>
+        <div class="row"><span class="lbl">RAM</span>
+          <div class="meter ${meterClass(node.ram)}"><i style="width:${Math.min(100, node.ram || 0)}%"></i></div>
+          <span class="val">${Math.round(node.ram || 0)}%</span></div>
+        <div class="row"><span class="lbl">DISK</span>
+          <div class="meter ${meterClass(node.disk)}"><i style="width:${Math.min(100, node.disk || 0)}%"></i></div>
+          <span class="val">${Math.round(node.disk || 0)}%</span></div>
+      </div>
+      <div class="nfoot">
+        <span>servers <b>${escapeHtml(capacity)}</b></span>
+        <span>lxc <b>${node.lxc || 0}</b></span>
+        <span>kvm <b>${node.kvm || 0}</b></span>
+        <span>ping <b>${off ? "—" : Math.round(node.latency_ms || 0) + " ms"}</b></span>
+        <span>up <b>${escapeHtml(node.uptime || "—")}</b></span>
+      </div>
+      ${node.note ? `<p class="nmeta" style="margin:10px 0 0">-# ${escapeHtml(node.note)}</p>` : ""}
+    </div>`;
+  }).join("") : `<div class="card empty">No nodes configured yet — add one to <code>NODES</code> in <code>.env</code>.</div>`;
+
+  $("clusterKv").innerHTML = [
+    ["Capacity", `${totals.servers || 0} of ${totals.capacity || "∞"} slot(s) used`],
+    ["Health passes", data.checks_run || 0],
+    ["Last check", data.last_check ? new Date(data.last_check).toLocaleTimeString() : "—"],
+    ["Transport", `${Math.round(data.tailscale_coverage || 0)}% Tailscale`],
+    ["Version", escapeHtml((data.branding || {}).version || "")],
+    ["Commands", bot.commands || 0],
+    ["Guilds", bot.guilds || 0],
+    ["Dashboard", data.dashboard && data.dashboard.channel_id
+      ? `channel <code>${escapeHtml(data.dashboard.channel_id)}</code> • every ${data.dashboard.refresh}s`
+      : "not placed"],
+  ].map(([k, v]) => `<span class="k">${k}</span><span>${v}</span>`).join("");
+
+  $("simNote").hidden = !data.simulated;
+  setMeter("mCpu", "vCpu", load.cpu);
+  setMeter("mRam", "vRam", load.ram);
+  setMeter("mDisk", "vDisk", load.disk);
+  sparkline(data.history || []);
+
+  const online = Number(totals.online || 0), all = Number(totals.nodes || 0);
+  const dot = $("dot");
+  dot.className = "dot" + (all && online === all ? "" : online ? " warn" : " bad");
+  $("liveText").textContent = all && online === all
+    ? `all ${all} nodes online`
+    : `${online}/${all} nodes online`;
+  $("stamp").textContent = "updated " + new Date().toLocaleTimeString();
+}
+
+function humanDuration(seconds) {
+  const value = Math.max(0, Math.floor(Number(seconds) || 0));
+  const days = Math.floor(value / 86400);
+  const hours = Math.floor((value % 86400) / 3600);
+  const minutes = Math.floor((value % 3600) / 60);
+  if (days) return `${days}d ${hours}h`;
+  if (hours) return `${hours}h ${minutes}m`;
+  return `${minutes}m`;
+}
+
+let failures = 0;
+async function tick() {
+  try {
+    const response = await fetch("api/cluster", { cache: "no-store" });
+    if (!response.ok) throw new Error("HTTP " + response.status);
+    render(await response.json());
+    failures = 0;
+  } catch (error) {
+    failures += 1;
+    $("dot").className = "dot bad";
+    $("liveText").textContent = failures > 2 ? "bot unreachable" : "reconnecting…";
+  }
+}
+
+tick();
+setInterval(tick, REFRESH_MS);
+document.addEventListener("visibilitychange", () => { if (!document.hidden) tick(); });
+</script>
+</body>
+</html>

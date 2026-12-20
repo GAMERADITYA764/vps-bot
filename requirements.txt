@@ -1,0 +1,28 @@
+# VPS hosting bot — runtime dependencies
+#
+#   python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
+#
+# Only three of these are strictly required (discord.py, python-dotenv and the
+# standard library).  The rest unlock optional features; the bot starts and says
+# what is missing instead of crashing.
+
+# ── required ────────────────────────────────────────────────────────────────
+discord.py>=2.4,<3          # gateway, commands, buttons, modals, slash tree
+python-dotenv>=1.0          # .env parsing (the whole configuration lives there)
+
+# ── strongly recommended ────────────────────────────────────────────────────
+aiohttp>=3.9                # agent driver, web console, live web dashboard
+cryptography>=42.0          # encrypted password storage (Fernet). Without it the
+                            # bot falls back to obfuscation and says so at startup.
+
+# ── optional ────────────────────────────────────────────────────────────────
+# paramiko>=3.4             # real interactive PTY for the browser console.
+#                           # Without it the console runs in line mode: every
+#                           # command is executed and its output printed, which
+#                           # covers administration but not full-screen programs.
+#                           # The node SSH driver does NOT need this — it shells
+#                           # out to the system `ssh`, which is faster and has no
+#                           # C-extension to build.
+
+# ── development ─────────────────────────────────────────────────────────────
+# pip install -r requirements-dev.txt

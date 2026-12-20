@@ -1,0 +1,42 @@
+# ── secrets ──────────────────────────────────────────────────────────────────
+# The real settings file must never be committed. `.env.example` is the template.
+.env
+.env.*
+!.env.example
+*.token
+node_agent.key
+
+# ── runtime data (database, backups, logs, snapshots) ────────────────────────
+data/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+backups/
+logs/
+*.log
+
+# ── python ───────────────────────────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+.venv/
+venv/
+env/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+
+# ── editors / OS ─────────────────────────────────────────────────────────────
+.idea/
+.vscode/
+*.swp
+.DS_Store
+Thumbs.db
