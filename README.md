@@ -228,14 +228,23 @@ The rule throughout: *the panel is public, the detail is ephemeral.*
 
 ## The web console
 
-`WEB_CONSOLE_ENABLED=true` starts one small HTTP server (aiohttp) that serves:
+There is **one** HTTP server (aiohttp), and it starts when *either*
+`WEB_CONSOLE_ENABLED` **or** `DASHBOARD_WEB` is true — they share the port. While
+it is up it serves:
 
 | Route | What it is |
 |---|---|
 | `/dashboard` | the read-only purple/blue dashboard, polling `/api/cluster` every 5 s |
 | `/api/cluster` | the exact snapshot the Discord dashboard renders, as JSON |
 | `/console/<token>` | a browser terminal (WebSocket, with a REST fallback) for **one** server |
+| `/admin` | the configuration dashboard (needs `ADMIN_SECRET`; see below) |
 | `/healthz` | liveness probe |
+
+> ⚠️ Because they share one server, `WEB_CONSOLE_ENABLED=false` does **not** by
+> itself switch the guest terminal off while `DASHBOARD_WEB=true`. Console routes
+> still answer — but a link is useless without its token, and tokens are only
+> minted for your own members' servers. Set **both** flags to false for no
+> listener at all.
 
 Console links are minted per server by the 🌐 Web SSH button or `!webssh`:
 single-server, 30-minute, use-counted, PIN-protected. The PIN is stored only as
