@@ -57,9 +57,36 @@ def test_the_shipped_example_is_a_valid_configuration():
     # A template that the parser rejects would make every quick start fail.
     config = load_config(EXAMPLE, require_token=False)
     assert config.branding.name
-    assert config.nodes
-    assert len(config.invite_plans) == 6
-    assert len(config.paid_plans) == 5
+    # The free limits are still in the template, so the file supplies them rather
+    # than the built-in default falling through.
+    assert config.limits.ram_mb == 4096
+
+
+def test_the_template_ships_no_nodes_and_no_plans():
+    """The reason those keys were removed, pinned so they cannot come back.
+
+    ``_plan_lines`` adopts whatever the file produced and ``seed_plans`` then
+    refuses with "already has plans — clear them first", so a template that
+    shipped plan lines made every fresh install file-owned by accident: the
+    dashboard could show the plans but never seed or replace them.  A placeholder
+    node was worse — the bot probed a machine that does not exist on first boot.
+    """
+    text = EXAMPLE.read_text(encoding="utf-8")
+    config = load_config(EXAMPLE, require_token=False)
+    assert not config.nodes
+    assert not config.invite_plans
+    assert not config.paid_plans
+    gone = ("NODES=", "NODE_DRIVER=", "NODE_USER=", "NODE_REGION=", "NODE_TYPES=",
+            "NODE_HEALTH_INTERVAL=", "NODE_HEALTH_TIMEOUT=", "NODE_HEALTH_FAILS=",
+            "FREE_PLAN_NAME=", "FREE_EXTRAS=", "INVITE_PLAN_1=", "PAID_PLAN_1=")
+    for key in gone:
+        assert not re.search(rf"^#?{re.escape(key)}", text, re.M), f"{key} is back"
+    # What must survive: command timeouts, SSH options, IPv6, simulated health.
+    for key in ("COMMAND_TIMEOUT=", "PROVISIONING_TIMEOUT=", "SSH_KEY_PATH=",
+                "IPV6_ENABLED=", "SIMULATED_HEALTH_CHECK=", "FREE_RAM="):
+        assert re.search(rf"^{re.escape(key)}", text, re.M), f"{key} was removed"
+    # …and the sections still say where the rest went.
+    assert "!nodeadmin" in text and "!manageplans" in text
 
 
 def test_the_example_holds_no_real_secret():
@@ -92,8 +119,8 @@ def test_the_default_wizard_writes_only_what_the_machine_owns(tmp_path):
     assert len(config.secret_key) >= 32, "SECRET_KEY should be generated"
     assert len(config.admin_secret) >= 16, "ADMIN_SECRET should be generated"
     assert re.search(r"^ADMIN_SECRET=\S+", text, re.M)
-    # The template's placeholder node is cleared, so nothing bogus is probed.
-    assert re.search(r"^NODES=\s*$", text, re.M)
+    # No node list at all — not even an empty one — so nothing bogus is probed.
+    assert not re.search(r"^NODES=", text, re.M)
     assert not config.nodes
     # Machine-owned web keys are present.
     assert config.web_console_port == 8788
@@ -116,22 +143,43 @@ def test_the_full_wizard_still_writes_nodes_plans_and_limits(tmp_path):
     assert config.mode.value == "invite"
     assert config.nodes, "--full asks for nodes, so one is written"
     assert len(config.invite_plans) == 6
-
-
-def test_an_invite_mode_env_carries_all_six_plans(tmp_path):
-    path = generate(tmp_path, "--mode", "invite")
-    config = load_config(path, require_token=False)
-    assert config.mode.value == "invite"
+    # …and they are the same six the dashboard seeds, not a private copy of the
+    # list that used to live in the template.
     assert [plan.name for plan in config.invite_plans] == [
         "Bronze", "Silver", "Gold", "Platinum", "Diamond", "Obsidian"]
 
 
-def test_a_paid_mode_env_carries_all_five_plans(tmp_path):
-    path = generate(tmp_path, "--mode", "paid")
-    config = load_config(path, require_token=False)
+def test_an_invite_mode_env_needs_no_plan_lines(tmp_path):
+    """The minimal flow writes no plans, and that must still be a valid file.
+
+    ``load_config`` used to raise "OPERATING_MODE=invite but no invite plans are
+    defined", which is exactly what made a template without plan lines unusable.
+    The list is left *empty* rather than filled from the built-ins on purpose:
+    ``seed_defaults`` and ``set_mode(seed=True)`` both skip a mode that already
+    has plans, so a parse-time fallback would stop the database ever being
+    seeded.  tests/test_settings.py pins the other half — that seeding an empty
+    list yields Bronze…Obsidian.
+    """
+    out = tmp_path / ".env"
+    done = wizard("--yes", "--out", str(out), "--mode", "invite")
+    assert done.returncode == 0, done.stdout + done.stderr
+    text = out.read_text(encoding="utf-8")
+    config = load_config(out, require_token=False)
+    assert config.mode.value == "invite"
+    assert not re.search(r"^INVITE_PLAN_", text, re.M), "the file owns no plans"
+    assert config.invite_plans == [], "and none are invented at parse time"
+    assert "seed them in /admin" in done.stdout
+
+
+def test_a_paid_mode_env_needs_no_plan_lines(tmp_path):
+    out = tmp_path / ".env"
+    done = wizard("--yes", "--out", str(out), "--mode", "paid")
+    assert done.returncode == 0, done.stdout + done.stderr
+    config = load_config(out, require_token=False)
     assert config.mode.value == "paid"
-    assert [plan.name for plan in config.paid_plans] == [
-        "Starter", "Basic", "Pro", "Business", "Enterprise"]
+    assert not re.search(r"^PAID_PLAN_", out.read_text(encoding="utf-8"), re.M)
+    assert config.paid_plans == []
+    assert "seed them in /admin" in done.stdout
 
 
 def test_a_secret_key_is_generated(tmp_path):
@@ -157,7 +205,28 @@ def test_the_generated_file_keeps_the_explanations(tmp_path):
     text = generate(tmp_path, "--mode", "invite").read_text(encoding="utf-8")
     assert "# " in text and "NODES" in text
     assert "Tailscale" in text, "the note about tailnet addressing must survive"
-    assert text.count("INVITE_PLAN_") >= 6
+    # The minimal flow writes no plan lines, but it must still say where they went.
+    assert not re.search(r"^INVITE_PLAN_\d+=\S", text, re.M)
+    assert "!manageplans" in text and "/admin" in text
+
+
+def test_the_headers_illustration_is_not_written_as_a_second_secret(tmp_path):
+    """The header shows the four lines a fresh install needs, as a comment.
+
+    ``render()`` used to treat *any* commented ``KEY=`` as a substitutable key, so
+    that illustration came out as live assignments — the generated file carried a
+    second ``SECRET_KEY`` and ``ADMIN_SECRET`` up in the explanation, ahead of the
+    real ones.  Both copies held the same value so nothing broke visibly, but an
+    operator rotating the first copy they found would have been silently ignored:
+    the later assignment is the one the parser keeps.
+    """
+    text = generate(tmp_path, "--mode", "free").read_text(encoding="utf-8")
+    for key in ("DISCORD_TOKEN", "BOT_OWNER_ID", "SECRET_KEY", "ADMIN_SECRET"):
+        assert len(re.findall(rf"^{key}=", text, re.M)) <= 1, f"{key} written twice"
+    # The illustration itself survives, still commented out.
+    assert "#      DISCORD_TOKEN=..." in text
+    assert "#      SECRET_KEY=..." in text
+    assert "#      ADMIN_SECRET=..." in text
 
 
 def test_no_token_is_invented(tmp_path):

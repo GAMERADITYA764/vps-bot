@@ -227,33 +227,24 @@ def _strip_inline_comment(value: str) -> str:
 
 
 def plan_defaults(kind: str) -> List[str]:
-    """The plan lines from the template, or sane built-ins."""
+    """The plan lines from the template if it has any, else the shared built-ins.
+
+    ``.env.example`` no longer ships plan lines — the dashboard seeds them — so
+    this normally returns ``app.settings.DEFAULT_INVITE_PLANS`` /
+    ``DEFAULT_PAID_PLANS``: the very lists ``seed_defaults`` stores, so ``--full``
+    and the dashboard can no longer disagree about what a default plan is.
+    Reading the template first still honours plans an operator put there by hand.
+    """
     existing = read_env(EXAMPLE)
     prefix = "INVITE_PLAN_" if kind == "invite" else "PAID_PLAN_"
     count = INVITE_PLAN_COUNT if kind == "invite" else PAID_PLAN_COUNT
     lines = [existing.get(f"{prefix}{index}", "") for index in range(1, count + 1)]
     if all(lines):
         return lines
-    if kind == "invite":
-        return [
-            "Bronze:3:1:1024:1:15:2:30:22:web_console",
-            "Silver:6:1:2048:2:30:3:30:22:web_console snapshots",
-            "Gold:12:2:4096:2:60:5:30:22:web_console snapshots live_graphs",
-            "Platinum:20:3:8192:4:120:8:45:22:web_console snapshots live_graphs resize",
-            "Diamond:35:5:16384:6:200:12:60:22:web_console snapshots live_graphs resize "
-            "migrate priority_support",
-            "Obsidian:60:8:32768:8:400:20:90:22:web_console snapshots live_graphs resize "
-            "migrate priority_support ipv6 nested_virt lxc+kvm",
-        ]
-    return [
-        "Starter:2.99:1:1024:1:15:2:30:22:web_console",
-        "Basic:5.99:2:2048:2:30:3:30:22:web_console snapshots",
-        "Pro:11.99:3:4096:4:60:6:30:22:web_console snapshots live_graphs resize",
-        "Business:24.99:5:8192:6:120:10:30:22:web_console snapshots live_graphs resize "
-        "migrate priority_support",
-        "Enterprise:49.99:10:16384:8:250:20:30:22:web_console snapshots live_graphs resize "
-        "migrate priority_support ipv6 nested_virt lxc+kvm",
-    ]
+    # Imported here rather than at module level: app.settings imports app.config,
+    # and this script must stay importable without the discord.py stack.
+    from app.settings import DEFAULT_INVITE_PLANS, DEFAULT_PAID_PLANS
+    return list(DEFAULT_INVITE_PLANS if kind == "invite" else DEFAULT_PAID_PLANS)
 
 
 def describe_plan(line: str) -> str:
@@ -275,9 +266,10 @@ def describe_plan(line: str) -> str:
 # ═════════════════════════════════════════════════════════════════════════════
 
 
-#: Keys the minimal flow deliberately empties.  The admin dashboard owns them,
-#: and the template's example values would otherwise make a fresh install probe a
-#: node that does not exist and offer plans nobody configured.
+#: Keys the minimal flow deliberately empties.  The admin dashboard owns them.
+#: The template no longer ships a NODES line at all, so this now only matters for
+#: an operator whose *own* .env has one — that one is carried through untouched
+#: instead of being silently dropped.  A fresh install simply has no nodes.
 DEFER_TO_DASHBOARD = ("NODES",)
 
 
@@ -354,9 +346,9 @@ def collect(answers: Answers, *, full: bool = False) -> Dict[str, str]:
                                                 validate=lambda v: is_int(v, 1, 720))
 
     if not full:
-        # The dashboard owns these.  On a fresh install the template's example
-        # node is cleared so the bot does not probe a machine that does not
-        # exist; a node the operator already put in their own file is kept.
+        # The dashboard owns these.  A fresh install gets no node list at all, so
+        # the bot does not probe a machine that does not exist; a node the
+        # operator already put in their own .env is carried through.
         for key in DEFER_TO_DASHBOARD:
             values[key] = answers.target.get(key, "")
         for key in list(answers.existing):
@@ -498,9 +490,18 @@ def render(template: str, values: Dict[str, str]) -> str:
     for line in template.splitlines():
         stripped = line.strip()
         commented = stripped.startswith("#")
-        body = stripped[1:].strip() if commented else stripped
+        after_hash = stripped[1:] if commented else stripped
+        body = after_hash.strip()
+        # A commented line counts as a key only when the name sits flush against
+        # the `#`.  `#NODE_X_API_KEY=` documents a real spelling and must be
+        # uncommented once a value exists, but the header's indented illustration
+        # (`#      SECRET_KEY=…`) is prose: substituting it wrote a *second* live
+        # SECRET_KEY and ADMIN_SECRET into the middle of the explanation, and an
+        # operator who rotated the first copy they found was silently ignored,
+        # because the later assignment is the one that wins.
+        flush = not after_hash[:1].isspace()
         match = re.match(r"([A-Z0-9_]+)\s*=(.*)$", body)
-        if match and match.group(1) in values:
+        if match and match.group(1) in values and (not commented or flush):
             key = match.group(1)
             seen.add(key)
             value = str(values[key] or "")
@@ -559,9 +560,13 @@ def validate(path: Path) -> int:
     print(f"\n✅ .env is valid: {config.branding.name} • {config.mode.label} • "
           f"{len(config.nodes)} node(s)")
     if config.mode.value == "invite":
-        print(f"   invite plans: {', '.join(p.name for p in config.invite_plans)}")
+        names = ", ".join(p.name for p in config.invite_plans)
+        print(f"   invite plans: {names}" if names else
+              "   invite plans: none in this file — seed them in /admin → 📦 Plans")
     elif config.mode.value == "paid":
-        print(f"   paid plans: {', '.join(p.name for p in config.paid_plans)}")
+        names = ", ".join(p.name for p in config.paid_plans)
+        print(f"   paid plans: {names}" if names else
+              "   paid plans: none in this file — seed them in /admin → 📦 Plans")
     if not config.token:
         print("   ⚠️  DISCORD_TOKEN is still empty — the bot cannot connect without it.")
     tailscale = sum(1 for node in config.nodes if node.is_tailscale)

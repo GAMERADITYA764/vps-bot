@@ -484,10 +484,12 @@ class SettingsService:
     def seed_defaults(self, *, actor: str = "bootstrap") -> Dict[str, str]:
         """Store the built-in plan lists the dashboard starts from.
 
-        Only a mode whose list is *empty* is seeded.  ``.env.example`` still ships
-        working plan lines, and an operator who tuned them there would rightly
-        expect them to be the starting point: a database overlay beats the file,
-        so seeding on top of it would silently discard their work.
+        Only a mode whose list is *empty* is seeded.  ``.env.example`` no longer
+        ships plan lines — they were removed precisely so this path is reached —
+        but an operator who put plans in their own ``.env``, or who ran
+        ``setup_env --full``, would rightly expect them to be the starting point:
+        a database overlay beats the file, so seeding on top of it would silently
+        discard their work.
         """
         seeded: Dict[str, str] = {}
         for mode, defaults in ((HostingMode.INVITE, DEFAULT_INVITE_PLANS),
