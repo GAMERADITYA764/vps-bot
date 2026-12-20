@@ -237,6 +237,43 @@ def test_the_file_still_supplies_a_key_the_environment_does_not_have(
     assert config.node("node1").api_key == "d" * 32
 
 
+# ── plan list precedence ──────────────────────────────────────────────────────
+
+
+def test_a_plan_list_removed_from_the_file_does_not_resurrect(
+        tmp_path, monkeypatch, startup_env):
+    """Regression: ``_collect_plans`` seeded itself from the live environment.
+
+    ``load_config`` exports the file it just parsed into ``os.environ``, so the
+    *previous* file's plan lines were still there when the next one was parsed.
+    Deleting ``INVITE_PLAN_1 …`` from ``.env`` — which is exactly what handing the
+    plans over to the admin dashboard means, and what ``.env.example`` now does —
+    brought them all back on the next reload, and ``seed_defaults`` then kept
+    refusing to store its own list because the mode "already has plans".  Same bug
+    class as the agent key leak above; ``get()`` documents why the live
+    environment is never consulted.
+    """
+    for key in [k for k in os.environ if k.startswith(("INVITE_PLAN_", "PAID_PLAN_"))]:
+        monkeypatch.delenv(key, raising=False)
+
+    common = f"SECRET_KEY={'ab' * 32}\nOPERATING_MODE=invite\nLOG_LEVEL=CRITICAL\n"
+    with_plans = tmp_path / "with-plans.env"
+    with_plans.write_text(
+        common
+        + "INVITE_PLAN_1=Bronze:3:1:1024:1:15:2:30:22:web_console\n"
+        + "INVITE_PLAN_2=Silver:6:1:2048:2:30:3:30:22:web_console\n",
+        encoding="utf-8")
+    assert [plan.name for plan in
+            load_config(with_plans, require_token=False).invite_plans] == [
+                "Bronze", "Silver"]
+
+    # The same deployment with the plans removed, so the dashboard owns them.
+    without = tmp_path / "without-plans.env"
+    without.write_text(common, encoding="utf-8")
+    assert load_config(without, require_token=False).invite_plans == [], \
+        "the deleted plans came back out of os.environ"
+
+
 # ── limits & sizes ────────────────────────────────────────────────────────────
 
 

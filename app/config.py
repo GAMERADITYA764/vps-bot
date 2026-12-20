@@ -1271,18 +1271,28 @@ def populate_config(config: Config, env_path: Optional[Path] = None, *,
     paid_plans = _collect_plans(get, file_values, "PAID_PLAN", kind="paid",
                                 currency=config.currency, period_days=paid_period)
 
-    # The plan lists are free-form: the admin dashboard adds, removes and
-    # reorders them, so only "invite/paid mode with no plans at all" is an error.
+    # The plan lists are free-form, and empty is a legitimate state rather than a
+    # malformed configuration: the admin dashboard owns them, and
+    # ``SettingsService.seed_defaults`` stores the built-in DEFAULT_INVITE_PLANS /
+    # DEFAULT_PAID_PLANS in the database on first start — as does
+    # ``set_mode(..., seed=True)`` when an operator switches into invite or paid
+    # mode.  ``.env.example`` ships no plan lines precisely so the dashboard can
+    # own them, so this used to make a correctly-configured file unparseable.
+    #
+    # Deliberately a warning and not a fallback: injecting the defaults here would
+    # make ``plan_rows()`` non-empty, and both ``seed_defaults`` and
+    # ``set_mode(seed=True)`` skip (or refuse) a mode that already has plans — so
+    # the database would never be seeded and switching into invite/paid mode would
+    # fail with "already has plans".  tests/test_settings.py pins that the list
+    # starts empty.
     if config.mode is HostingMode.INVITE and not invite_plans:
-        raise ConfigError(
-            "OPERATING_MODE=invite but no invite plans are defined. Add them in the admin "
-            "dashboard (Plans → Invite → Seed defaults), or set INVITE_PLAN_1 … in .env."
-        )
+        LOGGER.warning(
+            "OPERATING_MODE=invite with no invite plans in the file — the dashboard "
+            "seeds the six built-ins on first start, or use /admin → 📦 Plans → Seed.")
     if config.mode is HostingMode.PAID and not paid_plans:
-        raise ConfigError(
-            "OPERATING_MODE=paid but no paid plans are defined. Add them in the admin "
-            "dashboard (Plans → Paid → Seed defaults), or set PAID_PLAN_1 … in .env."
-        )
+        LOGGER.warning(
+            "OPERATING_MODE=paid with no paid plans in the file — the dashboard seeds "
+            "the five built-ins on first start, or use /admin → 📦 Plans → Seed.")
 
     config.invite_plans = invite_plans
     config.paid_plans = paid_plans
@@ -1394,14 +1404,17 @@ def _collect_plans(get: Any, file_values: Dict[str, str], prefix: str, *, kind: 
                    currency: str, period_days: int) -> List[Plan]:
     """Gather ``<PREFIX>_1`` … ``<PREFIX>_n`` in numeric order."""
     found: List[Tuple[int, str]] = []
-    # Precedence mirrors ``get()``: a variable that was already in the process
-    # environment when the bot started wins, but a value this module exported on
-    # an earlier ``load_config`` call must not shadow the file being read now —
-    # otherwise reloading a changed plan list would be impossible.
-    sources: Dict[str, str] = {key: value for key, value in os.environ.items() if value}
-    startup = _STARTUP_ENV or {}
-    for key, value in file_values.items():
-        if value and key not in startup:
+    # Precedence mirrors ``get()`` exactly: the dashboard overlay, then the
+    # environment as it was when the process started, then this file.  The
+    # *current* os.environ is deliberately not consulted, because ``load_config``
+    # exports the file into it — reading it back resurrects values from a
+    # previously loaded file, so a plan list shrunk or cleared in .env would come
+    # back on the next reload.  (It also let one test's generated file leak into
+    # the next test's parse.)  ``get()`` and ``api_keys`` were already fixed this
+    # way; this was the last reader of the live environment.
+    sources: Dict[str, str] = {key: value for key, value in file_values.items() if value}
+    for key, value in (_STARTUP_ENV or {}).items():
+        if value:
             sources[key] = value
     # The dashboard overlay wins outright and can also *delete* a plan: an empty
     # value drops the key so a plan removed in the admin UI is gone on reload.

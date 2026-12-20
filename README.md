@@ -312,8 +312,17 @@ missing key would fall back to `.env` and resurrect the plan on the next reload.
 
 `.env.example` is the documentation: twelve commented sections, each marked
 either `[dashboard-managed]` (built-in defaults, edited at runtime) or
-`MACHINE-OWNED` (credentials and paths that stay in the file). Copy it, or let
-the wizard build it:
+`MACHINE-OWNED` (credentials and paths that stay in the file).
+
+Two things are deliberately **not** in it: the node list and the plan lists. Not
+because they are secret, but because a value in the file beats the built-in
+default and then blocks the dashboard from owning it — with `INVITE_PLAN_1=`
+present, `seed_plans()` refuses with *"already has plans — clear them first"*, so
+an operator who copied the template could never seed. Left out, a fresh install
+is dashboard-owned from its first run. Their grammar is documented in
+[Nodes, Tailscale and drivers](#nodes-tailscale-and-drivers) and
+[The three operating modes](#the-three-operating-modes) below, and `--full` writes both into a file
+for a file-only deployment. Copy it, or let the wizard build it:
 
 ```bash
 python -m scripts.setup_env                 # interactive — bot + web auth only
@@ -324,8 +333,10 @@ python -m scripts.setup_env --check-only    # validate the .env you have
 
 By default the wizard asks for four things — the bot token, your user id, and two
 secrets it generates (`SECRET_KEY`, `ADMIN_SECRET`) — plus the optional channel
-and role ids. It clears the template's placeholder node so nothing bogus is
-probed, keeps a timestamped backup before overwriting, offers your current values
+and role ids. It writes no node list at all, so nothing bogus is probed, and it
+appends any key the template no longer mentions rather than dropping it — your
+own `NODES=` or plan lines survive a re-run. It keeps a timestamped backup before
+overwriting, offers your current values
 as defaults, carries forward any key it did not ask about, and validates the
 result with the real parser before it finishes. `--full` is the file-only
 deployment path (a container image, ansible, a config pinned in git).
