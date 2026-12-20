@@ -76,8 +76,46 @@ def test_a_free_mode_env_is_generated_and_valid(tmp_path):
     path = generate(tmp_path, "--mode", "free")
     config = load_config(path, require_token=False)
     assert config.mode.value == "free"
-    assert config.nodes
     assert config.limits.ram_mb == 4096
+
+
+def test_the_default_wizard_writes_only_what_the_machine_owns(tmp_path):
+    """The new contract: .env carries the bot and the web layer, nothing else.
+
+    A fresh install deliberately has *no* nodes and no dashboard-owned overrides:
+    those are added afterwards in /admin, which stores them in the database.
+    """
+    path = generate(tmp_path)
+    text = path.read_text(encoding="utf-8")
+    config = load_config(path, require_token=False)
+    # The two credentials the wizard must mint rather than ask for.
+    assert len(config.secret_key) >= 32, "SECRET_KEY should be generated"
+    assert len(config.admin_secret) >= 16, "ADMIN_SECRET should be generated"
+    assert re.search(r"^ADMIN_SECRET=\S+", text, re.M)
+    # The template's placeholder node is cleared, so nothing bogus is probed.
+    assert re.search(r"^NODES=\s*$", text, re.M)
+    assert not config.nodes
+    # Machine-owned web keys are present.
+    assert config.web_console_port == 8788
+    assert config.admin_session_hours == 12
+    # The wizard tells the operator where to go next.
+    assert "/admin" in text or "/admin" in _stdout_of(path)
+
+
+def _stdout_of(path: Path) -> str:
+    """Re-run the wizard against an existing file to capture its guidance."""
+    done = wizard("--yes", "--out", str(path), "--force")
+    return done.stdout
+
+
+def test_the_full_wizard_still_writes_nodes_plans_and_limits(tmp_path):
+    """--full is the file-only deployment path (containers, ansible, pinned git)."""
+    path = generate(tmp_path, "--full", "--mode", "invite", "--name", "FullCloud")
+    config = load_config(path, require_token=False)
+    assert config.branding.name == "FullCloud"
+    assert config.mode.value == "invite"
+    assert config.nodes, "--full asks for nodes, so one is written"
+    assert len(config.invite_plans) == 6
 
 
 def test_an_invite_mode_env_carries_all_six_plans(tmp_path):
@@ -149,7 +187,8 @@ def test_no_comment_is_ever_written_as_a_value(tmp_path):
 
 def test_an_agent_node_gets_a_key(tmp_path):
     out = tmp_path / ".env"
-    done = wizard("--yes", "--out", str(out), "--mode", "free",
+    # Nodes are only asked for in --full: the default flow leaves them to /admin.
+    done = wizard("--yes", "--out", str(out), "--full", "--mode", "free",
                   "--name", "AgentCloud")
     assert done.returncode == 0
     # Rewrite NODES to use the agent driver and regenerate: the wizard must mint
@@ -157,7 +196,8 @@ def test_an_agent_node_gets_a_key(tmp_path):
     text = out.read_text(encoding="utf-8").replace(
         "NODES=node1:100.64.0.11:22:ssh", "NODES=node1:100.64.0.11:8790:agent")
     out.write_text(text, encoding="utf-8")
-    assert wizard("--yes", "--out", str(out), "--mode", "free", "--force").returncode == 0
+    assert wizard("--yes", "--out", str(out), "--full", "--mode", "free",
+                  "--force").returncode == 0
     config = load_config(out, require_token=False)
     assert config.node("node1").api_key, "an agent node without a key cannot be called"
 

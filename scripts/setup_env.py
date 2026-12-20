@@ -74,9 +74,14 @@ PLAN_FIELDS = ("Name", "Cost", "MaxServers", "RAM(MB)", "vCPU", "Disk(GB)", "Por
 class Answers:
     """Collected answers, with a non-interactive mode that never blocks."""
 
-    def __init__(self, assume_yes: bool, existing: Dict[str, str]) -> None:
+    def __init__(self, assume_yes: bool, existing: Dict[str, str],
+                 target: Optional[Dict[str, str]] = None) -> None:
         self.assume_yes = assume_yes
+        #: Template defaults with the operator's file merged over them.
         self.existing = existing
+        #: Only what the operator's file said, so a fresh install can be told
+        #: apart from one that was already configured.
+        self.target: Dict[str, str] = dict(target or {})
         self.values: Dict[str, str] = {}
 
     def ask(self, key: str, question: str, default: str = "", *,
@@ -270,34 +275,43 @@ def describe_plan(line: str) -> str:
 # ═════════════════════════════════════════════════════════════════════════════
 
 
-def collect(answers: Answers) -> Dict[str, str]:
-    """Ask everything and return the final key/value map."""
+#: Keys the minimal flow deliberately empties.  The admin dashboard owns them,
+#: and the template's example values would otherwise make a fresh install probe a
+#: node that does not exist and offer plans nobody configured.
+DEFER_TO_DASHBOARD = ("NODES",)
+
+
+def collect(answers: Answers, *, full: bool = False) -> Dict[str, str]:
+    """Ask the questions and return the final key/value map.
+
+    By default only the *machine-owned* keys are asked: the bot's credentials and
+    the web layer, including a generated ``ADMIN_SECRET``.  Everything an
+    administrator tunes is left to the dashboard, which stores it in the
+    database.  ``--full`` also walks identity, mode, nodes, limits and plans for
+    a file-only deployment (containers, ansible, a pinned config in git).
+    """
     values: Dict[str, str] = {}
 
-    print("\n── 1. Identity " + "─" * 58)
-    values["HOSTING_NAME"] = answers.ask("HOSTING_NAME", "Hosting name", "AtyroCloud")
-    values["HOSTING_TAGLINE"] = answers.ask("HOSTING_TAGLINE", "Tagline",
-                                            "Deploy a server in seconds.")
-    values["DEVELOPER"] = answers.ask("DEVELOPER", "Developer name", "Gamer_Aditya764")
-    values["CREDIT_LINE"] = answers.ask("CREDIT_LINE", "Credit line on every embed",
-                                        "Powered by Gamer_Aditya764")
-    values["BOT_VERSION"] = answers.ask("BOT_VERSION", "Version", "1.0.0")
-    values["COMMAND_PREFIX"] = answers.ask("COMMAND_PREFIX", "Command prefix", "!",
-                                           validate=is_prefix)
-
-    print("\n── 2. Mode " + "─" * 62)
-    print("  free    members deploy directly with the specs from section 5")
-    print("  invite  members earn invites and claim one of 6 plans")
-    print("  paid    members buy one of 5 plans, staff approves the order")
-    values["OPERATING_MODE"] = answers.ask("OPERATING_MODE", "Operating mode", "free",
-                                           validate=is_mode).lower()
-
-    print("\n── 3. Discord " + "─" * 59)
-    print("  Create the bot at https://discord.com/developers/applications and enable")
-    print("  both 'Message Content Intent' and 'Server Members Intent'.")
-    values["DISCORD_TOKEN"] = answers.ask("DISCORD_TOKEN", "Bot token", "", secret=True)
+    print("\n── 1. The bot " + "─" * 58)
+    print("  Create it at https://discord.com/developers/applications and enable both")
+    print("  'Message Content Intent' and 'Server Members Intent'.")
+    values["DISCORD_TOKEN"] = answers.ask("DISCORD_TOKEN", "Bot token", "", secret=True,
+                                          required=True)
     values["BOT_OWNER_ID"] = answers.ask("BOT_OWNER_ID", "Your user id (owner)", "",
                                          validate=optional_id)
+    secret = answers.existing.get("SECRET_KEY") or secrets.token_hex(32)
+    if not answers.existing.get("SECRET_KEY"):
+        print(f"  ↳ generated SECRET_KEY ({len(secret)} characters) — server passwords are "
+              f"encrypted with it")
+    values["SECRET_KEY"] = secret
+    values["DATA_DIR"] = answers.ask("DATA_DIR", "Data directory", "data")
+    values["DATABASE_PATH"] = answers.ask("DATABASE_PATH", "Database file",
+                                          "data/hosting.db")
+    values["LOG_LEVEL"] = answers.ask("LOG_LEVEL", "Log level", "INFO")
+
+    print("\n── 2. People (optional) " + "─" * 49)
+    print("  Ids only. Without a staff role or admin ids nobody but the owner can")
+    print("  use the staff tools.")
     values["STAFF_ROLE_ID"] = answers.ask("STAFF_ROLE_ID", "Staff role id", "",
                                           validate=optional_id)
     values["ADMIN_IDS"] = answers.ask("ADMIN_IDS", "Extra staff user ids (comma separated)", "")
@@ -308,7 +322,87 @@ def collect(answers: Answers) -> Dict[str, str]:
     values["DASHBOARD_CHANNEL_ID"] = answers.ask(
         "DASHBOARD_CHANNEL_ID", "Live dashboard channel id", "", validate=optional_id)
 
-    print("\n── 4. Nodes " + "─" * 61)
+    print("\n── 3. Web console & admin dashboard " + "─" * 35)
+    print("  One HTTP server serves the members' dashboard, the browser console and")
+    print("  /admin — where the mode, plans, nodes and limits are managed.")
+    values["WEB_CONSOLE_ENABLED"] = answers.ask("WEB_CONSOLE_ENABLED",
+                                                "Enable the browser SSH console?", "false")
+    values["WEB_CONSOLE_HOST"] = answers.ask("WEB_CONSOLE_HOST", "Bind address", "127.0.0.1")
+    values["WEB_CONSOLE_PORT"] = answers.ask("WEB_CONSOLE_PORT", "Port", "8788",
+                                             validate=lambda v: is_int(v, 1, 65535))
+    values["WEB_CONSOLE_PUBLIC_URL"] = answers.ask("WEB_CONSOLE_PUBLIC_URL",
+                                                   "Public URL (behind a proxy)", "")
+    values["WEB_CONSOLE_PIN"] = answers.ask("WEB_CONSOLE_PIN",
+                                            "Require a PIN for a console link?", "true")
+    values["DASHBOARD_ENABLED"] = answers.ask("DASHBOARD_ENABLED",
+                                              "Enable the live Discord dashboard?", "true")
+    values["DASHBOARD_REFRESH"] = answers.ask("DASHBOARD_REFRESH",
+                                              "Dashboard refresh (seconds)", "20")
+    values["DASHBOARD_WEB"] = answers.ask("DASHBOARD_WEB", "Serve the web dashboard?", "true")
+
+    values["ADMIN_WEB_ENABLED"] = answers.ask("ADMIN_WEB_ENABLED",
+                                              "Serve the /admin dashboard?", "true")
+    admin_secret = answers.existing.get("ADMIN_SECRET") or secrets.token_urlsafe(24)
+    if not answers.existing.get("ADMIN_SECRET"):
+        print(f"  ↳ generated ADMIN_SECRET ({len(admin_secret)} characters)")
+        if not answers.assume_yes:
+            print(f"     {admin_secret}")
+            print("     keep it: this is how you sign in to /admin. It is written to .env.")
+    values["ADMIN_SECRET"] = admin_secret
+    values["ADMIN_SESSION_HOURS"] = answers.ask("ADMIN_SESSION_HOURS",
+                                                "Admin session length (hours)", "12",
+                                                validate=lambda v: is_int(v, 1, 720))
+
+    if not full:
+        # The dashboard owns these.  On a fresh install the template's example
+        # node is cleared so the bot does not probe a machine that does not
+        # exist; a node the operator already put in their own file is kept.
+        for key in DEFER_TO_DASHBOARD:
+            values[key] = answers.target.get(key, "")
+        for key in list(answers.existing):
+            if key.endswith("_API_KEY") and key.startswith("NODE_"):
+                values[key] = answers.existing[key]
+        print("\n── Done " + "─" * 63)
+        print("  That is everything .env needs. Next, start the bot and configure it:")
+        print("")
+        print("      python -m app.main --check      # validate this file")
+        print("      python -m app.main              # run it")
+        print("")
+        print("  Then open the admin dashboard and set the rest — no restart needed:")
+        host = values.get("WEB_CONSOLE_HOST") or "127.0.0.1"
+        shown = "127.0.0.1" if host in ("0.0.0.0", "") else host
+        url = values.get("WEB_CONSOLE_PUBLIC_URL") or \
+            f"http://{shown}:{values.get('WEB_CONSOLE_PORT') or '8788'}"
+        print(f"      {url.rstrip('/')}/admin")
+        print("")
+        print("      • Nodes    add each VPS by its Tailscale IP")
+        print("      • Mode     free, invite or paid")
+        print("      • Plans    seed the defaults, then rename and resize them")
+        print("      • Settings limits, lifetime, branding, palette")
+        print("")
+        print("  The same thing is available in Discord: !adminsettings")
+        print("  (run --full to write nodes, plans and limits into this file instead)")
+        return values
+
+    print("\n── 4. Identity " + "─" * 57)
+    values["HOSTING_NAME"] = answers.ask("HOSTING_NAME", "Hosting name", "AtyroCloud")
+    values["HOSTING_TAGLINE"] = answers.ask("HOSTING_TAGLINE", "Tagline",
+                                            "Deploy a server in seconds.")
+    values["DEVELOPER"] = answers.ask("DEVELOPER", "Developer name", "Gamer_Aditya764")
+    values["CREDIT_LINE"] = answers.ask("CREDIT_LINE", "Credit line on every embed",
+                                        "Powered by Gamer_Aditya764")
+    values["BOT_VERSION"] = answers.ask("BOT_VERSION", "Version", "1.0.0")
+    values["COMMAND_PREFIX"] = answers.ask("COMMAND_PREFIX", "Command prefix", "!",
+                                           validate=is_prefix)
+
+    print("\n── 5. Mode " + "─" * 62)
+    print("  free    members deploy directly with the specs from step 7")
+    print("  invite  members earn invites and claim one of 6 plans")
+    print("  paid    members buy one of 5 plans, staff approves the order")
+    values["OPERATING_MODE"] = answers.ask("OPERATING_MODE", "Operating mode", "free",
+                                           validate=is_mode).lower()
+
+    print("\n── 6. Nodes " + "─" * 61)
     print("  The bot reaches nodes over Tailscale, so no public IPv4 is needed.")
     print("  On each node:  curl -fsSL https://tailscale.com/install.sh | sh && sudo tailscale up")
     print("  Then use the address from:  tailscale ip -4")
@@ -354,7 +448,7 @@ def collect(answers: Answers) -> Dict[str, str]:
         else:
             values[key_name] = answers.existing[key_name]
 
-    print("\n── 5. Free specs & limits " + "─" * 47)
+    print("\n── 7. Free specs & limits " + "─" * 45)
     values["FREE_RAM"] = answers.ask("FREE_RAM", "RAM per server", "4GB", validate=is_size)
     values["FREE_VCPU"] = answers.ask("FREE_VCPU", "vCPU per server", "2")
     values["FREE_DISK"] = answers.ask("FREE_DISK", "Disk per server", "50GB", validate=is_size)
@@ -367,7 +461,7 @@ def collect(answers: Answers) -> Dict[str, str]:
     values["NAMING_SCHEME"] = answers.ask("NAMING_SCHEME", "Naming (slug_seq or brand_seq)",
                                           "slug_seq")
 
-    print("\n── 6. Plans " + "─" * 61)
+    print("\n── 8. Plans " + "─" * 61)
     mode = values["OPERATING_MODE"]
     if mode == "invite":
         kind, count, label = "invite", INVITE_PLAN_COUNT, "invite cost"
@@ -389,29 +483,6 @@ def collect(answers: Answers) -> Dict[str, str]:
             print(describe_plan(line))
     else:
         print("  free mode has no plans — the specs above are the tier.")
-
-    print("\n── 7. Secrets & storage " + "─" * 45)
-    secret = answers.existing.get("SECRET_KEY") or secrets.token_hex(32)
-    if not answers.existing.get("SECRET_KEY") and not answers.assume_yes:
-        print(f"  ↳ generated SECRET_KEY ({len(secret)} characters)")
-    values["SECRET_KEY"] = secret
-    values["DATA_DIR"] = answers.ask("DATA_DIR", "Data directory", "data")
-    values["DATABASE_PATH"] = answers.ask("DATABASE_PATH", "Database file", "data/hosting.db")
-    values["LOG_LEVEL"] = answers.ask("LOG_LEVEL", "Log level", "INFO")
-
-    print("\n── 8. Web " + "─" * 63)
-    values["WEB_CONSOLE_ENABLED"] = answers.ask("WEB_CONSOLE_ENABLED",
-                                                "Enable the browser SSH console?", "false")
-    values["WEB_CONSOLE_HOST"] = answers.ask("WEB_CONSOLE_HOST", "Bind address", "127.0.0.1")
-    values["WEB_CONSOLE_PORT"] = answers.ask("WEB_CONSOLE_PORT", "Port", "8788")
-    values["WEB_CONSOLE_PUBLIC_URL"] = answers.ask("WEB_CONSOLE_PUBLIC_URL",
-                                                   "Public URL (behind a proxy)", "")
-    values["WEB_CONSOLE_PIN"] = answers.ask("WEB_CONSOLE_PIN", "Require a PIN?", "true")
-    values["DASHBOARD_ENABLED"] = answers.ask("DASHBOARD_ENABLED",
-                                              "Enable the live dashboard?", "true")
-    values["DASHBOARD_REFRESH"] = answers.ask("DASHBOARD_REFRESH",
-                                              "Dashboard refresh (seconds)", "20")
-    values["DASHBOARD_WEB"] = answers.ask("DASHBOARD_WEB", "Serve the web dashboard?", "true")
     return values
 
 
@@ -505,7 +576,11 @@ def validate(path: Path) -> int:
 
 def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        prog="setup_env", description="Build a working .env from .env.example.")
+        prog="setup_env",
+        description="Build a working .env from .env.example. By default only the "
+                    "bot's own credentials and the web layer are written; the mode, "
+                    "nodes, plans, limits and branding are managed afterwards in the "
+                    "admin dashboard (/admin) or with !adminsettings.")
     parser.add_argument("--yes", "-y", action="store_true",
                         help="Accept every default without prompting")
     parser.add_argument("--force", "-f", action="store_true",
@@ -516,6 +591,9 @@ def parse_args(argv: Optional[Sequence[str]] = None) -> argparse.Namespace:
     parser.add_argument("--out", default="", help="Write somewhere other than .env")
     parser.add_argument("--check-only", action="store_true",
                         help="Validate the existing .env and exit")
+    parser.add_argument("--full", action="store_true",
+                        help="Also ask for identity, mode, nodes, limits and plans, writing "
+                             "them into .env instead of leaving them to the admin dashboard")
     return parser.parse_args(list(argv) if argv is not None else None)
 
 
@@ -535,8 +613,9 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
 
     # The template supplies the recommended defaults; an existing .env wins over
     # it, so re-running the wizard edits one value without retyping the rest.
+    target_values = read_env(target)
     existing = read_env(EXAMPLE)
-    existing.update(read_env(target))
+    existing.update(target_values)
     if args.mode:
         existing["OPERATING_MODE"] = args.mode
     if args.name:
@@ -545,15 +624,28 @@ def main(argv: Optional[Sequence[str]] = None) -> int:
     print("═" * 72)
     print("  VPS hosting bot — .env setup")
     print("═" * 72)
+    if args.full:
+        print("  full mode: nodes, plans and limits go into .env as well.")
+    else:
+        print("  writing only what the machine owns: the bot and the web layer.")
+        print("  mode, nodes, plans, limits and branding are set afterwards in /admin.")
     if args.yes:
         print("  non-interactive: taking every default.")
 
-    answers = Answers(args.yes, existing)
+    answers = Answers(args.yes, existing, target_values)
     try:
-        values = collect(answers)
+        asked = collect(answers, full=args.full)
     except KeyboardInterrupt:
         print("\nCancelled — nothing was written.")
         return 130
+
+    # The wizard only asks about the machine-owned keys now, but ``render``
+    # rebuilds the whole file from the template.  Carrying the operator's current
+    # values forward means re-running it never discards a key it did not ask
+    # about — a plan list, a palette, a node they typed into .env by hand.
+    carry = {key: value for key, value in existing.items()
+             if not key.startswith("__node") and value != ""}
+    values = {**carry, **asked}
 
     template = EXAMPLE.read_text(encoding="utf-8")
     text = render(template, values)

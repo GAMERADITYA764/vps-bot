@@ -370,10 +370,45 @@ def build_default_registry(config: Config) -> HelpRegistry:
         usage=f"{prefix}giveinvites <user> <amount>", staff_only=True, modes=["invite"])
     cmd("order", "admin", "Approve, refuse or list plan requests (paid mode).",
         usage=f"{prefix}order <approve|deny|list> [id]", staff_only=True, modes=["paid"])
-    cmd("addnode", "admin", "Show the .env line for a new node.",
+    cmd("addnode", "admin", "Show the node line for a new machine.",
         usage=f"{prefix}addnode <name> <tailscale-ip>", staff_only=True, detail=(
-            "Nodes are declared in .env, so this command prints the exact line to add "
-            "and what to restart. Adding a machine never needs code changes."))
+            "Prints the exact `NODES` entry for a machine. You can paste it into .env, or "
+            f"add the node without a restart through `{prefix}nodeadmin` (or /admin → Nodes), "
+            "which stores it in the database."))
+
+    # ── the configuration dashboard ──────────────────────────────────────────
+    cmd("adminsettings", "admin", "Manage mode, nodes, plans, limits and branding.",
+        aliases=["configpanel", "adminconfig"], staff_only=True,
+        buttons=["🧭 Mode", "🖥️ Nodes", "📦 Plans", "🎛️ Settings", "📜 Audit"], detail=(
+            "Everything that used to live in .env, editable from Discord: the operating "
+            "mode, the plan lists, the cluster, the free limits, the palette. Changes are "
+            "validated before they are stored and apply without a restart. The same store "
+            "backs the web dashboard, so both stay in step."))
+    cmd("nodeadmin", "admin", "Add, edit, park, probe and remove cluster nodes.",
+        aliases=["managenodes", "editnodes"], staff_only=True,
+        buttons=["🖥️ Nodes", "＋ Add node", "🅿️ Park", "🩺 Check"], detail=(
+            "Nodes are stored in the database in the same `name:host:port:driver:group:"
+            "types:max:region:tags` grammar .env uses. Use the node's Tailscale IP as the "
+            "host and no public IPv4 is needed anywhere."))
+    cmd("manageplans", "admin", "Add, edit, reorder and delete the plan lists.",
+        usage=f"{prefix}manageplans [free|invite|paid]",
+        aliases=["planadmin", "editplans"], staff_only=True,
+        buttons=["📦 Plans", "🧮 Specs", "🎟️ Terms", "✨ Features", "🌱 Seed"], detail=(
+            "Each mode keeps its own list, whether or not it is the active one. Invite "
+            "plans cost invites; paid plans have a price per period. A modal holds five "
+            "inputs, so a plan is edited through Specs, Terms and Features — each one "
+            "pre-fills its own fields and the rest of the record is preserved."))
+    cmd("setmode", "admin", "Switch between free, invite and paid mode.",
+        usage=f"{prefix}setmode <free|invite|paid>", aliases=["switchmode", "mode"],
+        staff_only=True, owner_only=True, detail=(
+            "Applies immediately: plans, entitlements, the deploy panel and the help "
+            "categories all follow. Invite and paid mode need a plan list, so switching to "
+            "one seeds its defaults when the list is empty."))
+    cmd("webadmin", "admin", "The link to the web admin dashboard.",
+        aliases=["adminurl", "adminweb"], staff_only=True, detail=(
+            "Opens /admin on the bot's own web server: the full configuration editor in a "
+            "browser, with the cluster overview, people, servers, the audit log and a .env "
+            "export. Signs in with ADMIN_SECRET from .env."))
     cmd("orphans", "admin", "Find instances that are not tracked (or vice versa).",
         staff_only=True, buttons=["🧹 Orphan scan"])
     cmd("maintenance", "admin", "Park a node so it stops receiving new servers.",

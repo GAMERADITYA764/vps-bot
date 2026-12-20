@@ -388,12 +388,18 @@ class Guard:
         cached = self._staff_cache.get(user_id)
         if cached is not None and cached > now:
             return True
-        member = getattr(user, "roles", None)
-        if member is None:
-            member = getattr(user, "member", None)
+        # ``interaction.user`` is a Member inside a guild (it has ``.roles``),
+        # a User in a DM (``.member`` is None), and some callers pass an
+        # interaction whose ``.member`` holds the roles.  Reading ``.roles`` off
+        # the *roles list* — which is what taking ``user.roles`` as the member
+        # did — always yields no roles, so the staff check never fired at all.
+        member = getattr(user, "member", None) or user
         roles = getattr(member, "roles", None) or ()
-        has_role = any(int(getattr(role, "id", 0) or 0) == self.config.staff_role_id
-                       for role in roles)
+        # With no STAFF_ROLE_ID configured the role check must grant nothing:
+        # comparing against 0 would match any role object that has no readable id.
+        staff_role = int(self.config.staff_role_id or 0)
+        has_role = bool(staff_role) and any(
+            int(getattr(role, "id", 0) or 0) == staff_role for role in roles)
         if has_role:
             self._staff_cache[user_id] = now + self._cache_ttl
         if getattr(member, "guild_permissions", None) is not None:

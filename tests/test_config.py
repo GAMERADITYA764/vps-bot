@@ -9,6 +9,8 @@ which values are validated and which are simply defaulted.
 
 from __future__ import annotations
 
+import os
+
 import pytest
 
 from app.config import ConfigError, NodeSpec, load_config
@@ -170,6 +172,69 @@ def test_node_entry_without_a_host_is_refused(env_file):
 def test_agent_url_is_built_from_host_and_port():
     spec = NodeSpec(name="n", host="100.64.0.11", port=8790, driver="agent", api_key="k")
     assert spec.agent_url == "http://100.64.0.11:8790"
+
+
+# ── agent key precedence ──────────────────────────────────────────────────────
+
+
+@pytest.fixture
+def startup_env(monkeypatch):
+    """A clean process environment, re-snapshotted for one test.
+
+    ``_STARTUP_ENV`` is captured once per process, on the first parse, so a test
+    that wants to inject an environment variable has to take a fresh snapshot —
+    and must restore the old one, or every later test in the session would read a
+    snapshot taken mid-suite.
+
+    Ambient ``*_API_KEY`` variables are dropped first: an earlier test's
+    ``load_dotenv`` exported them into ``os.environ``, where they would otherwise
+    be mistaken for this test's process environment.
+    """
+    from app import config as config_module
+
+    for key in [k for k in os.environ if k.endswith("_API_KEY")]:
+        monkeypatch.delenv(key, raising=False)
+    previous = config_module._STARTUP_ENV
+    config_module._STARTUP_ENV = None
+    try:
+        yield config_module
+    finally:
+        config_module._STARTUP_ENV = previous
+
+
+def test_an_agent_key_injected_in_the_environment_beats_the_file(
+        env_file, monkeypatch, startup_env):
+    """The documented precedence holds for keys too: process env > file."""
+    path = env_file("free", NODE_NODE1_API_KEY="k" * 32)
+    monkeypatch.setenv("NODE_NODE1_API_KEY", "e" * 32)
+    config = load_config(path, require_token=False)
+    assert config.node("node1").api_key == "e" * 32
+
+
+def test_a_key_exported_by_an_earlier_parse_does_not_follow_the_node(
+        env_file, startup_env):
+    """Regression: reading live ``os.environ`` leaked keys between configurations.
+
+    ``populate_config`` calls ``load_dotenv``, which exports the file it just read
+    into the process environment.  Because the agent keys were collected from live
+    ``os.environ`` afterwards, a key read from one ``.env`` was still present when
+    a *different* ``.env`` was parsed — so an unrelated node of the same name
+    inherited somebody else's credential.
+    """
+    first = env_file("free", name="leaky", NODE_NODE1_API_KEY="f" * 32)
+    load_config(first, require_token=False)
+
+    # A second configuration that never mentions the key at all.
+    second = env_file("free", name="clean")
+    config = load_config(second, require_token=False)
+    assert config.node("node1").api_key == "", "the key came from the other file"
+
+
+def test_the_file_still_supplies_a_key_the_environment_does_not_have(
+        env_file, startup_env):
+    path = env_file("free", NODE_NODE1_API_KEY="d" * 32)
+    config = load_config(path, require_token=False)
+    assert config.node("node1").api_key == "d" * 32
 
 
 # ── limits & sizes ────────────────────────────────────────────────────────────

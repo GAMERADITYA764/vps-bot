@@ -167,10 +167,9 @@ def preflight(config: Any) -> List[str]:
         problems.append(
             "SECRET_KEY is missing. Passwords are stored encrypted with it — generate one "
             "with `python -m app.main --selftest` output or `openssl rand -hex 32`.")
-    if not config.nodes:
-        problems.append(
-            "No nodes in NODES. Add at least one, e.g. "
-            "NODES=node1:100.64.0.11:22:ssh:default:lxc+kvm:0")
+    # An empty cluster is *not* fatal any more: nodes are added from the admin
+    # dashboard (or `!nodeadmin`) into the database, so the bot must be able to
+    # boot with nothing but its own credentials and be configured afterwards.
     if not config.data_dir.exists():
         try:
             config.data_dir.mkdir(parents=True, exist_ok=True)
@@ -203,6 +202,14 @@ def warnings_for(config: Any) -> List[str]:
             and not config.web_console_public_base:
         notes.append("The web console is bound to 0.0.0.0 with no public URL — put a "
                      "reverse proxy with TLS in front of it.")
+    if not config.nodes:
+        notes.append("No nodes yet — the cluster is empty, so nobody can deploy. Add one "
+                     "in the admin dashboard (/admin → Nodes) or with `!nodeadmin`; it is "
+                     "stored in the database and needs no restart.")
+    if config.admin_web_enabled and not config.admin_secret:
+        notes.append("ADMIN_SECRET is not set — /admin is not served and the web "
+                     "configuration dashboard stays closed. Generate one with "
+                     "`python -m scripts.setup_env` or `openssl rand -hex 24`.")
     return notes
 
 
@@ -386,6 +393,9 @@ async def serve_web(config: Any) -> int:
         await services.stop()
         return 2
     print(f"  🌐 dashboard  {console.base_url}/dashboard")
+    print(f"  🌐 admin      {console.base_url}/admin"
+          + ("" if console.admin and console.admin.enabled
+             else "   (needs ADMIN_SECRET in .env)"))
     print(f"  🌐 api        {console.base_url}/api/cluster")
     print(f"  🌐 health     {console.base_url}/healthz")
     print("  press Ctrl+C to stop")

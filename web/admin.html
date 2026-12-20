@@ -1,0 +1,1112 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>__BRAND__ • admin</title>
+<style>
+:root{
+  --accent:__ACCENT__; --accent2:__ACCENT2__; --bg:__BG__; --plum:__PLUM__;
+  --ok:__SUCCESS__; --bad:__DANGER__; --warn:__WARNING__;
+  --card:#221f3d; --card2:#2a2650; --line:#3a3568; --line2:#4b4580;
+  --text:#eeeaff; --dim:#a8a1cc; --dimmer:#7d76a6;
+  --radius:14px; --gap:14px;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0}
+body{
+  background:radial-gradient(1200px 700px at 15% -10%,#2d2a5c 0%,transparent 60%),
+             radial-gradient(900px 600px at 100% 0%,#243056 0%,transparent 55%),
+             var(--bg);
+  color:var(--text);
+  font:14px/1.5 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  min-height:100vh;
+}
+.hidden{display:none !important}
+a{color:var(--accent2);text-decoration:none}
+a:hover{text-decoration:underline}
+code,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:12.5px}
+
+/* ── login ───────────────────────────────────────────── */
+.login{min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+.login .box{width:100%;max-width:400px;background:var(--card);border:1px solid var(--line);
+  border-radius:var(--radius);padding:28px;box-shadow:0 24px 60px rgba(0,0,0,.45)}
+.login h1{margin:0 0 4px;font-size:20px;letter-spacing:.2px}
+.login .tag{color:var(--dim);margin:0 0 20px;font-size:13px}
+.login .logo{width:44px;height:44px;border-radius:12px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));font-size:22px;margin-bottom:14px}
+
+/* ── shell ───────────────────────────────────────────── */
+.app{display:grid;grid-template-columns:236px 1fr;min-height:100vh}
+.side{border-right:1px solid var(--line);background:rgba(20,18,40,.6);padding:18px 14px;
+  display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh;overflow:auto}
+.brand{display:flex;gap:10px;align-items:center;padding:4px 8px 16px}
+.brand .logo{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;
+  background:linear-gradient(135deg,var(--accent),var(--accent2));font-size:17px;flex:none}
+.brand b{display:block;font-size:14px;line-height:1.2}
+.brand span{display:block;color:var(--dimmer);font-size:11px}
+.nav{display:flex;flex-direction:column;gap:2px;margin-top:4px}
+.nav button{all:unset;cursor:pointer;padding:9px 11px;border-radius:9px;color:var(--dim);
+  display:flex;gap:9px;align-items:center;font-size:13.5px}
+.nav button:hover{background:var(--card2);color:var(--text)}
+.nav button.on{background:linear-gradient(90deg,rgba(124,92,255,.28),rgba(76,141,255,.10));
+  color:#fff;box-shadow:inset 2px 0 0 var(--accent)}
+.nav .sep{height:1px;background:var(--line);margin:10px 4px}
+.side .foot{margin-top:auto;color:var(--dimmer);font-size:11px;padding:10px 8px 0;
+  border-top:1px solid var(--line)}
+
+main{padding:20px 24px 60px;min-width:0}
+.top{display:flex;gap:12px;align-items:center;margin-bottom:18px;flex-wrap:wrap}
+.top h2{margin:0;font-size:19px;flex:1 1 auto;min-width:180px}
+.pill{display:inline-flex;gap:6px;align-items:center;padding:4px 10px;border-radius:999px;
+  font-size:11.5px;font-weight:600;border:1px solid var(--line2);background:var(--card2);color:var(--dim)}
+.pill.ok{color:var(--ok);border-color:rgba(61,220,151,.35);background:rgba(61,220,151,.10)}
+.pill.warn{color:var(--warn);border-color:rgba(255,194,75,.35);background:rgba(255,194,75,.10)}
+.pill.bad{color:var(--bad);border-color:rgba(255,92,122,.35);background:rgba(255,92,122,.10)}
+.pill.acc{color:#cdbcff;border-color:rgba(124,92,255,.4);background:rgba(124,92,255,.14)}
+
+.btn{all:unset;cursor:pointer;padding:8px 13px;border-radius:9px;font-size:13px;font-weight:600;
+  background:var(--card2);border:1px solid var(--line2);color:var(--text);white-space:nowrap}
+.btn:hover{border-color:var(--accent);background:#322d63}
+.btn.pri{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent;color:#fff}
+.btn.pri:hover{filter:brightness(1.1)}
+.btn.dan{color:#ffd7de;border-color:rgba(255,92,122,.4);background:rgba(255,92,122,.12)}
+.btn.dan:hover{background:rgba(255,92,122,.22)}
+.btn.sm{padding:5px 9px;font-size:12px;border-radius:7px}
+.btn.gh{background:transparent}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+
+/* ── cards & grids ───────────────────────────────────── */
+.grid{display:grid;gap:var(--gap)}
+.g4{grid-template-columns:repeat(auto-fit,minmax(168px,1fr))}
+.g3{grid-template-columns:repeat(auto-fit,minmax(230px,1fr))}
+.g2{grid-template-columns:repeat(auto-fit,minmax(330px,1fr))}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px}
+.card > h3{margin:0 0 3px;font-size:14.5px;display:flex;gap:8px;align-items:center}
+.card > .sub{margin:0 0 14px;color:var(--dim);font-size:12.5px}
+.stat{padding:14px 16px}
+.stat .k{color:var(--dimmer);font-size:11.5px;text-transform:uppercase;letter-spacing:.6px}
+.stat .v{font-size:23px;font-weight:700;margin-top:3px;line-height:1.15}
+.stat .n{color:var(--dim);font-size:11.5px;margin-top:2px}
+
+table{width:100%;border-collapse:collapse;font-size:13px}
+th{text-align:left;color:var(--dimmer);font-weight:600;font-size:11px;text-transform:uppercase;
+  letter-spacing:.6px;padding:7px 9px;border-bottom:1px solid var(--line)}
+td{padding:9px;border-bottom:1px solid rgba(58,53,104,.5);vertical-align:middle}
+tr:last-child td{border-bottom:none}
+tbody tr:hover{background:rgba(124,92,255,.06)}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.row-actions{display:flex;gap:5px;justify-content:flex-end;flex-wrap:wrap}
+
+.bar{height:7px;border-radius:4px;background:#191731;overflow:hidden;min-width:64px}
+.bar i{display:block;height:100%;border-radius:4px;background:linear-gradient(90deg,var(--accent),var(--accent2))}
+.bar i.hot{background:linear-gradient(90deg,#FFC24B,#FF5C7A)}
+
+/* ── forms ───────────────────────────────────────────── */
+.field{margin-bottom:13px}
+.field label{display:flex;gap:7px;align-items:baseline;color:var(--dim);font-size:12px;
+  font-weight:600;margin-bottom:5px}
+.field label .key{color:var(--dimmer);font-weight:400;font-family:ui-monospace,Menlo,monospace;font-size:10.5px}
+.field input[type=text],.field input[type=number],.field input[type=password],
+.field select,.field textarea{
+  width:100%;padding:9px 11px;border-radius:9px;border:1px solid var(--line2);
+  background:#191731;color:var(--text);font:inherit;font-size:13px}
+.field textarea{min-height:74px;resize:vertical;font-family:ui-monospace,Menlo,monospace;font-size:12.5px}
+.field input:focus,.field select:focus,.field textarea:focus{outline:none;border-color:var(--accent);
+  box-shadow:0 0 0 3px rgba(124,92,255,.18)}
+.field .help{color:var(--dimmer);font-size:11.5px;margin-top:5px;line-height:1.45}
+.field .unit{color:var(--dimmer);font-size:11px;margin-left:5px}
+.field.err input,.field.err select,.field.err textarea{border-color:var(--bad)}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chip{cursor:pointer;padding:4px 9px;border-radius:999px;border:1px solid var(--line2);
+  background:#191731;color:var(--dim);font-size:11.5px;user-select:none}
+.chip.on{border-color:var(--accent);background:rgba(124,92,255,.2);color:#fff}
+.switch{display:flex;gap:9px;align-items:center;cursor:pointer;user-select:none}
+.switch input{display:none}
+.switch .track{width:40px;height:22px;border-radius:999px;background:#191731;
+  border:1px solid var(--line2);position:relative;transition:.16s;flex:none}
+.switch .track::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;
+  border-radius:50%;background:var(--dimmer);transition:.16s}
+.switch input:checked + .track{background:rgba(61,220,151,.28);border-color:rgba(61,220,151,.5)}
+.switch input:checked + .track::after{left:20px;background:var(--ok)}
+.switch .txt{font-size:12.5px;color:var(--dim)}
+input[type=color]{width:42px;height:34px;padding:2px;border-radius:8px;border:1px solid var(--line2);
+  background:#191731;cursor:pointer}
+.colour-row{display:flex;gap:8px;align-items:center}
+.colour-row input[type=text]{flex:1}
+.group-head{display:flex;gap:10px;align-items:center;margin:0 0 3px}
+.group-head h3{margin:0;font-size:14.5px;flex:1}
+.fields2{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:0 16px}
+.changed{color:var(--warn);font-size:10.5px;font-weight:700;letter-spacing:.4px}
+
+/* ── modal ───────────────────────────────────────────── */
+.modal{position:fixed;inset:0;background:rgba(10,8,24,.72);backdrop-filter:blur(3px);
+  display:flex;align-items:flex-start;justify-content:center;padding:34px 16px;z-index:60;overflow:auto}
+.modal .sheet{width:100%;max-width:720px;background:var(--card);border:1px solid var(--line2);
+  border-radius:16px;padding:20px;box-shadow:0 30px 80px rgba(0,0,0,.6)}
+.modal h3{margin:0 0 3px;font-size:16px}
+.modal .sub{margin:0 0 16px;color:var(--dim);font-size:12.5px}
+.modal .acts{display:flex;gap:9px;justify-content:flex-end;margin-top:16px;
+  padding-top:14px;border-top:1px solid var(--line)}
+
+/* ── toasts ──────────────────────────────────────────── */
+#toasts{position:fixed;right:18px;bottom:18px;display:flex;flex-direction:column;gap:9px;z-index:90;
+  max-width:min(420px,calc(100vw - 36px))}
+.toast{background:var(--card);border:1px solid var(--line2);border-left:3px solid var(--accent);
+  border-radius:11px;padding:11px 14px;box-shadow:0 14px 34px rgba(0,0,0,.5);font-size:13px;
+  animation:in .18s ease-out}
+.toast.ok{border-left-color:var(--ok)}
+.toast.bad{border-left-color:var(--bad)}
+.toast b{display:block;margin-bottom:2px;font-size:13px}
+.toast span{color:var(--dim);font-size:12px;word-break:break-word}
+@keyframes in{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+.empty{color:var(--dimmer);text-align:center;padding:26px 10px;font-size:13px}
+.spin{display:inline-block;width:13px;height:13px;border:2px solid var(--line2);
+  border-top-color:var(--accent);border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px}
+@keyframes sp{to{transform:rotate(360deg)}}
+.note{background:rgba(76,141,255,.09);border:1px solid rgba(76,141,255,.28);border-radius:10px;
+  padding:11px 13px;color:var(--dim);font-size:12.5px;margin-bottom:14px}
+.note b{color:var(--text)}
+@media (max-width:860px){
+  .app{grid-template-columns:1fr}
+  .side{position:static;height:auto;flex-direction:row;flex-wrap:wrap;align-items:center;
+    border-right:none;border-bottom:1px solid var(--line)}
+  .side .nav{flex-direction:row;flex-wrap:wrap}
+  .side .foot{display:none}
+  .brand{padding:0 8px 0 0}
+  main{padding:16px 14px 50px}
+}
+</style>
+</head>
+<body>
+
+<!-- ══ login ══════════════════════════════════════════════════════════════ -->
+<div id="login" class="login hidden">
+  <form class="box" id="loginForm" autocomplete="off">
+    <div class="logo">🛡️</div>
+    <h1>__BRAND__ admin</h1>
+    <p class="tag">__TAGLINE__</p>
+    <div class="field">
+      <label for="secret">Admin secret</label>
+      <input type="password" id="secret" name="secret" placeholder="ADMIN_SECRET from .env"
+             autocomplete="current-password" required>
+      <div class="help">This is the one credential that stays in <code>.env</code>. Everything
+        else — plans, nodes, limits, branding — is managed here and stored in the database.</div>
+    </div>
+    <button class="btn pri" type="submit" style="width:100%;text-align:center">Sign in</button>
+    <p class="help" id="loginMsg" style="margin-top:12px"></p>
+  </form>
+</div>
+
+<!-- ══ app ════════════════════════════════════════════════════════════════ -->
+<div id="app" class="app hidden">
+  <aside class="side">
+    <div class="brand">
+      <div class="logo">⚙️</div>
+      <div><b id="brandName">__BRAND__</b><span>admin • v__VERSION__</span></div>
+    </div>
+    <nav class="nav" id="nav">
+      <button data-view="overview" class="on">📊 <span>Overview</span></button>
+      <button data-view="nodes">🖥️ <span>Nodes</span></button>
+      <button data-view="plans">📦 <span>Plans</span></button>
+      <button data-view="settings">🎛️ <span>Settings</span></button>
+      <div class="sep"></div>
+      <button data-view="people">👥 <span>People</span></button>
+      <button data-view="servers">🧊 <span>Servers</span></button>
+      <button data-view="audit">📜 <span>Audit log</span></button>
+      <div class="sep"></div>
+      <button data-view="export">💾 <span>Export / reload</span></button>
+    </nav>
+    <div class="foot">
+      <div id="footCredit">__CREDIT__</div>
+      <div style="margin-top:5px">prefix <code id="footPrefix">__PREFIX__</code></div>
+    </div>
+  </aside>
+
+  <main>
+    <div class="top">
+      <h2 id="viewTitle">Overview</h2>
+      <span class="pill acc" id="modePill">—</span>
+      <span class="pill" id="clockPill">—</span>
+      <button class="btn sm gh" id="refreshBtn" title="Reload this view">↻ Refresh</button>
+      <a class="btn sm gh" id="dashLink" href="/dashboard" target="_blank" rel="noopener">🌐 Dashboard</a>
+      <button class="btn sm gh" id="logoutBtn">Sign out</button>
+    </div>
+
+    <section class="view" id="view-overview"></section>
+    <section class="view hidden" id="view-nodes"></section>
+    <section class="view hidden" id="view-plans"></section>
+    <section class="view hidden" id="view-settings"></section>
+    <section class="view hidden" id="view-people"></section>
+    <section class="view hidden" id="view-servers"></section>
+    <section class="view hidden" id="view-audit"></section>
+    <section class="view hidden" id="view-export"></section>
+  </main>
+</div>
+
+<div id="modal" class="modal hidden"><div class="sheet" id="modalSheet"></div></div>
+<div id="toasts"></div>
+
+<script>
+"use strict";
+/* ══════════════════════════════════════════════════════════════════════════
+   Admin dashboard client.  Everything is rendered from the JSON the server
+   sends — including the form fields — so the UI can never drift from the
+   catalogue in app/settings.py.
+   ══════════════════════════════════════════════════════════════════════════ */
+let CSRF = "__CSRF__";
+let STATE = null;          // last /admin/api/state
+let CATALOGUE = null;      // last /admin/api/settings (groups + node/plan fields)
+let VIEW = "overview";
+let PLANS_MODE = null;
+let TIMER = null;
+
+const $ = (sel, root) => (root || document).querySelector(sel);
+const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
+
+/* ── helpers ──────────────────────────────────────────────────────────── */
+function esc(value){
+  return String(value === null || value === undefined ? "" : value)
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+function toast(title, body, kind){
+  const wrap = $("#toasts");
+  const node = document.createElement("div");
+  node.className = "toast " + (kind || "");
+  node.innerHTML = "<b>" + esc(title) + "</b>" + (body ? "<span>" + esc(body) + "</span>" : "");
+  wrap.appendChild(node);
+  setTimeout(() => { node.style.opacity = "0"; node.style.transition = "opacity .3s"; },
+             kind === "bad" ? 7000 : 3600);
+  setTimeout(() => node.remove(), kind === "bad" ? 7400 : 4000);
+  while (wrap.children.length > 5) wrap.firstChild.remove();
+}
+async function api(path, options){
+  const opts = options || {};
+  const init = { method: opts.method || "GET", headers: {}, credentials: "same-origin" };
+  if (CSRF) init.headers["X-CSRF"] = CSRF;
+  if (opts.body !== undefined){
+    init.headers["Content-Type"] = "application/json";
+    init.body = JSON.stringify(opts.body);
+  }
+  let response;
+  try { response = await fetch(path, init); }
+  catch (err){ throw new Error("Network error: " + err.message); }
+  let data = {};
+  const text = await response.text();
+  if (text){ try { data = JSON.parse(text); } catch (err){ data = { raw: text.slice(0, 300) }; } }
+  if (response.status === 401){ showLogin(); throw new Error(data.error || "Not signed in."); }
+  if (!response.ok || data.ok === false){
+    throw new Error(data.error || ("HTTP " + response.status));
+  }
+  return data;
+}
+function statusPill(status){
+  const map = { online:"ok", degraded:"warn", offline:"bad", maintenance:"warn",
+                unknown:"", unreachable:"bad" };
+  const icon = { online:"🟢", degraded:"🟠", offline:"🔴", maintenance:"🔧",
+                 unknown:"⚪", unreachable:"🔴" };
+  const key = String(status || "unknown");
+  return '<span class="pill ' + (map[key] || "") + '">' + (icon[key] || "⚪") + " " +
+         esc(key) + "</span>";
+}
+function bar(percent){
+  const value = Math.max(0, Math.min(100, Number(percent) || 0));
+  return '<div class="bar" title="' + value.toFixed(1) + '%"><i class="' +
+         (value >= 85 ? "hot" : "") + '" style="width:' + value + '%"></i></div>';
+}
+function stat(key, value, note){
+  return '<div class="card stat"><div class="k">' + esc(key) + '</div><div class="v">' +
+         esc(value) + '</div>' + (note ? '<div class="n">' + esc(note) + "</div>" : "") + "</div>";
+}
+
+/* ── login / boot ─────────────────────────────────────────────────────── */
+function showLogin(message){
+  $("#app").classList.add("hidden");
+  $("#login").classList.remove("hidden");
+  if (message) $("#loginMsg").textContent = message;
+  setTimeout(() => $("#secret").focus(), 60);
+}
+function showApp(){
+  $("#login").classList.add("hidden");
+  $("#app").classList.remove("hidden");
+}
+$("#loginForm").addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const button = $("#loginForm button");
+  button.disabled = true;
+  button.innerHTML = '<span class="spin"></span> Checking…';
+  $("#loginMsg").textContent = "";
+  try{
+    const data = await api("/admin/api/login",
+                           { method: "POST", body: { secret: $("#secret").value } });
+    CSRF = data.csrf || "";
+    $("#secret").value = "";
+    await enter();
+    toast("Signed in", "Session lasts " + (STATE ? "" : "") + "as configured in .env", "ok");
+  } catch (err){
+    $("#loginMsg").textContent = err.message;
+  } finally {
+    button.disabled = false;
+    button.textContent = "Sign in";
+  }
+});
+$("#logoutBtn").addEventListener("click", async () => {
+  try { await api("/admin/api/logout", { method: "POST", body: {} }); }
+  catch (err){ /* signing out always works locally */ }
+  CSRF = "";
+  if (TIMER) clearInterval(TIMER);
+  showLogin("Signed out.");
+});
+
+async function enter(){
+  STATE = await api("/admin/api/state");
+  $("#brandName").textContent = STATE.branding.name;
+  document.title = STATE.branding.name + " • admin";
+  $("#footCredit").textContent = STATE.branding.credit;
+  $("#footPrefix").textContent = STATE.prefix;
+  $("#modePill").textContent = "mode: " + STATE.mode;
+  if (STATE.dashboard_url) $("#dashLink").href = STATE.dashboard_url;
+  document.documentElement.style.setProperty("--accent", STATE.branding.colour);
+  document.documentElement.style.setProperty("--accent2", STATE.branding.accent);
+  showApp();
+  await switchView(VIEW);
+  if (TIMER) clearInterval(TIMER);
+  TIMER = setInterval(() => { if (VIEW === "overview") loadOverview(true); }, 20000);
+}
+
+/* ── navigation ───────────────────────────────────────────────────────── */
+const TITLES = { overview:"Overview", nodes:"Nodes", plans:"Plans", settings:"Settings",
+                 people:"People", servers:"Servers", audit:"Audit log",
+                 export:"Export / reload" };
+const LOADERS = { overview:loadOverview, nodes:loadNodes, plans:loadPlans,
+                  settings:loadSettings, people:loadPeople, servers:loadServers,
+                  audit:loadAudit, export:loadExport };
+
+async function switchView(name){
+  VIEW = name;
+  $$("#nav button").forEach((button) =>
+    button.classList.toggle("on", button.dataset.view === name));
+  $$(".view").forEach((section) => section.classList.add("hidden"));
+  const target = $("#view-" + name);
+  if (target) target.classList.remove("hidden");
+  $("#viewTitle").textContent = TITLES[name] || name;
+  const loader = LOADERS[name];
+  if (!loader) return;
+  if (target && !target.dataset.loaded) target.innerHTML = '<div class="empty"><span class="spin"></span> loading…</div>';
+  try { await loader(false); }
+  catch (err){ if (target) target.innerHTML = '<div class="empty">⛔ ' + esc(err.message) + "</div>"; }
+}
+$("#nav").addEventListener("click", (event) => {
+  const button = event.target.closest("button[data-view]");
+  if (button) switchView(button.dataset.view);
+});
+$("#refreshBtn").addEventListener("click", () => switchView(VIEW));
+
+/* ── overview ─────────────────────────────────────────────────────────── */
+async function loadOverview(quiet){
+  const root = $("#view-overview");
+  let data;
+  try { data = await api("/admin/api/overview"); }
+  catch (err){ if (!quiet) root.innerHTML = '<div class="empty">⛔ ' + esc(err.message) + "</div>"; return; }
+  const s = data.summary || {}, t = data.node_totals || {}, c = data.counts || {},
+        load = data.load || {};
+  let html = '<div class="grid g4" style="margin-bottom:14px">'
+    + stat("Mode", s.mode_label || s.mode, s.prefix ? "prefix " + s.prefix : "")
+    + stat("Nodes", (t.online || 0) + " / " + (t.nodes || 0), t.maintenance ? t.maintenance + " parked" : "none parked")
+    + stat("Servers", c.servers || 0, (c.running || 0) + " running • " + (c.suspended || 0) + " suspended")
+    + stat("Members", c.users || 0, (s.dashboard_owned || 0) + " setting(s) dashboard-owned")
+    + "</div>";
+
+  html += '<div class="grid g2">';
+  html += '<div class="card"><h3>🖥️ Cluster load</h3><p class="sub">'
+    + (s.simulated_health ? "Simulated health — turn it off on the Settings page once real nodes answer."
+                          : "Live health checks") + "</p>";
+  [["CPU", load.cpu], ["RAM", load.ram], ["Disk", load.disk]].forEach(([label, value]) => {
+    html += '<div style="display:flex;gap:10px;align-items:center;margin-bottom:9px">'
+      + '<span style="width:44px;color:var(--dim);font-size:12px">' + label + "</span>"
+      + '<div style="flex:1">' + bar(value) + "</div>"
+      + '<span class="mono" style="width:52px;text-align:right">'
+      + (Number(value) || 0).toFixed(1) + "%</span></div>";
+  });
+  html += '<div style="margin-top:12px" class="row-actions">'
+    + '<button class="btn sm" data-act="check-all">↻ Check every node now</button>'
+    + '<button class="btn sm" data-go="nodes">Manage nodes →</button></div></div>';
+
+  html += '<div class="card"><h3>📦 Plans</h3><p class="sub">'
+    + "Invite " + (s.invite_plans || 0) + " • paid " + (s.paid_plans || 0)
+    + " • active list " + (s.plans || 0) + "</p>";
+  html += '<div class="row-actions" style="justify-content:flex-start">'
+    + '<button class="btn sm" data-mode="free" data-act="set-mode">🆓 Free</button>'
+    + '<button class="btn sm" data-mode="invite" data-act="set-mode">🎟️ Invite</button>'
+    + '<button class="btn sm" data-mode="paid" data-act="set-mode">💳 Paid</button>'
+    + '<button class="btn sm" data-go="plans">Edit plans →</button></div>';
+  html += '<div class="note" style="margin:14px 0 0">Switching mode is immediate and '
+    + "re-writes what <code>" + esc(s.prefix || "!") + "plans</code>, the deploy panel and "
+    + "entitlements offer. Invite and paid modes seed their default plan list automatically "
+    + "the first time you switch to them.</div></div>";
+  html += "</div>";
+
+  html += '<div class="card" style="margin-top:14px"><h3>📜 Recent activity</h3>'
+    + '<p class="sub">Every dashboard change is written to the audit log with who made it.</p>'
+    + auditTable(data.recent_audit || []) + "</div>";
+  root.innerHTML = html;
+  root.dataset.loaded = "1";
+  wire(root);
+}
+
+function auditTable(rows){
+  if (!rows.length) return '<div class="empty">Nothing recorded yet.</div>';
+  let html = "<table><thead><tr><th>When</th><th>Action</th><th>Actor</th>"
+    + "<th>Target</th><th>Detail</th></tr></thead><tbody>";
+  rows.forEach((row) => {
+    const ok = Number(row.success) === 1 || row.success === true;
+    html += "<tr><td class='mono' style='white-space:nowrap'>" + esc(row.ts || "")
+      + "</td><td>" + (ok ? "" : "⛔ ") + "<code>" + esc(row.action || "") + "</code></td><td class='mono'>"
+      + esc(row.actor || "—") + "</td><td>" + esc(row.target || "—")
+      + "</td><td style='color:var(--dim)'>" + esc(row.detail || "") + "</td></tr>";
+  });
+  return html + "</tbody></table>";
+}
+
+/* ── nodes ────────────────────────────────────────────────────────────── */
+async function loadNodes(){
+  const root = $("#view-nodes");
+  const data = await api("/admin/api/nodes");
+  CATALOGUE = CATALOGUE || {};
+  CATALOGUE.node_fields = data.fields || [];
+  const t = data.totals || {};
+  let html = '<div class="grid g4" style="margin-bottom:14px">'
+    + stat("Nodes", t.nodes || 0, (t.online || 0) + " online")
+    + stat("On Tailscale", t.tailscale || 0, "no public IPv4 needed")
+    + stat("Parked", t.maintenance || 0, "tag: maintenance")
+    + stat("Servers hosted", t.servers || 0, "across the cluster")
+    + "</div>";
+  html += '<div class="card"><div class="group-head"><h3>🖥️ Cluster</h3>'
+    + '<button class="btn sm pri" data-act="add-node">＋ Add node</button></div>'
+    + '<p class="sub">Nodes are stored as one <code>NODES</code> value in the database — the same '
+    + "grammar <code>.env</code> uses, so an export can be dropped straight back into a file.</p>";
+  if (!data.nodes.length){
+    html += '<div class="empty">No nodes yet. Add your first VPS — its host should be its '
+      + "Tailscale IP (100.64.0.0/10) or MagicDNS name.</div>";
+  } else {
+    html += "<table><thead><tr><th>Node</th><th>Host</th><th>Driver</th><th>Types</th>"
+      + '<th class="num">Max</th><th>Region</th><th>Tags</th><th>Status</th>'
+      + '<th class="num">Servers</th><th></th></tr></thead><tbody>';
+    data.nodes.forEach((node) => {
+      html += "<tr><td><b>" + esc(node.name) + "</b>"
+        + (node.tailscale ? ' <span class="pill ok" style="font-size:10px">ts</span>' : "")
+        + '<div class="mono" style="color:var(--dimmer)">' + esc(node.address) + "</div></td>"
+        + "<td class='mono'>" + esc(node.host) + "</td>"
+        + "<td>" + esc(node.driver) + (node.driver === "agent"
+            ? (node.has_api_key ? ' <span class="pill ok" style="font-size:10px">key</span>'
+                                : ' <span class="pill bad" style="font-size:10px">no key</span>')
+            : "") + "</td>"
+        + "<td>" + esc(node.types_label || "") + "</td>"
+        + "<td class='num'>" + (node.max_servers ? node.max_servers : "∞") + "</td>"
+        + "<td>" + esc(node.region || "—") + "</td>"
+        + "<td>" + (node.tags || []).map((tag) => '<span class="pill" style="font-size:10.5px">'
+            + esc(tag) + "</span>").join(" ") + "</td>"
+        + "<td>" + statusPill(node.maintenance ? "maintenance" : node.status)
+        + (node.latency_ms !== null && node.latency_ms !== undefined
+            ? '<div class="mono" style="color:var(--dimmer)">' + node.latency_ms + " ms</div>" : "")
+        + "</td>"
+        + "<td class='num'>" + (node.servers || 0) + "</td>"
+        + '<td><div class="row-actions">'
+        + '<button class="btn sm" data-act="edit-node" data-name="' + esc(node.name) + '">Edit</button>'
+        + '<button class="btn sm" data-act="check-node" data-name="' + esc(node.name) + '">Check</button>'
+        + '<button class="btn sm" data-act="park-node" data-name="' + esc(node.name) + '" data-on="'
+        + (node.maintenance ? "0" : "1") + '">' + (node.maintenance ? "Unpark" : "Park") + "</button>"
+        + '<button class="btn sm dan" data-act="del-node" data-name="' + esc(node.name)
+        + '" data-servers="' + (node.servers || 0) + '">Delete</button>'
+        + "</div></td></tr>";
+    });
+    html += "</tbody></table>";
+  }
+  html += "</div>";
+  root.innerHTML = html;
+  root.dataset.loaded = "1";
+  wire(root);
+}
+
+/* ── plans ────────────────────────────────────────────────────────────── */
+async function loadPlans(){
+  const root = $("#view-plans");
+  if (!PLANS_MODE) PLANS_MODE = (STATE && STATE.mode) || "free";
+  const data = await api("/admin/api/plans?mode=" + encodeURIComponent(PLANS_MODE));
+  CATALOGUE = CATALOGUE || {};
+  CATALOGUE.plan_fields = data.fields || [];
+  const paid = PLANS_MODE === "paid";
+  let html = '<div class="card" style="margin-bottom:14px"><div class="group-head">'
+    + "<h3>🧭 Which list?</h3></div><p class='sub'>Each mode keeps its own plan list. Editing "
+    + "one does not affect the others; only the active mode's list is offered to members.</p>"
+    + '<div class="row-actions" style="justify-content:flex-start">';
+  ["free", "invite", "paid"].forEach((mode) => {
+    html += '<button class="btn sm' + (mode === PLANS_MODE ? " pri" : "")
+      + '" data-act="plans-mode" data-mode="' + mode + '">'
+      + ({ free:"🆓 Free", invite:"🎟️ Invite", paid:"💳 Paid" }[mode])
+      + (mode === data.active_mode ? " • active" : "") + "</button>";
+  });
+  html += "</div></div>";
+
+  if (PLANS_MODE === "free"){
+    html += '<div class="card"><h3>📏 Free tier</h3><p class="sub">The free mode has no plan '
+      + "list — every member gets the same limits.</p><div class='note'>Edit them on the "
+      + "<b>Settings</b> page under <b>Free limits</b> and <b>Lifetime &amp; renewals</b>.</div>"
+      + '<div class="row-actions" style="justify-content:flex-start">'
+      + '<button class="btn sm" data-go="settings">Open free limits →</button></div></div>';
+    root.innerHTML = html; root.dataset.loaded = "1"; wire(root); return;
+  }
+
+  html += '<div class="card"><div class="group-head"><h3>📦 '
+    + (paid ? "Paid plans" : "Invite plans") + "</h3>"
+    + '<div class="row-actions">'
+    + (data.plans.length ? "" : '<button class="btn sm" data-act="seed-plans">Seed defaults</button>')
+    + '<button class="btn sm pri" data-act="add-plan">＋ Add plan</button></div></div>'
+    + '<p class="sub">' + (paid
+        ? "Price is charged per period. Members order with <code>" + esc((STATE||{}).prefix||"!") + "order</code>; staff approve."
+        : "Cost is what a claim spends from the member's invite balance.") + "</p>";
+  if (!data.plans.length){
+    html += '<div class="empty">No plans in this list. Seed the defaults or add your own — '
+      + "the mode cannot run without at least one.</div>";
+  } else {
+    html += "<table><thead><tr><th>#</th><th>Plan</th>"
+      + "<th class='num'>" + (paid ? "Price" : "Invites") + "</th>"
+      + '<th class="num">Servers</th><th class="num">RAM</th><th class="num">vCPU</th>'
+      + '<th class="num">Disk</th><th class="num">Ports</th><th class="num">Days</th>'
+      + "<th>Features</th><th></th></tr></thead><tbody>";
+    data.plans.forEach((plan) => {
+      html += "<tr><td class='num mono'>" + plan.index + "</td>"
+        + "<td><b>" + esc(plan.name) + "</b><div class='mono' style='color:var(--dimmer)'>"
+        + esc(plan.key) + "</div></td>"
+        + "<td class='num'>" + (paid ? (Number(plan.price)||0).toFixed(2) + " " + esc(plan.currency||"")
+                                    : plan.cost) + "</td>"
+        + "<td class='num'>" + plan.max_servers + "</td>"
+        + "<td class='num'>" + plan.ram_gb + " GB</td>"
+        + "<td class='num'>" + plan.vcpu + "</td>"
+        + "<td class='num'>" + plan.disk_gb + " GB</td>"
+        + "<td class='num'>" + plan.ports + "</td>"
+        + "<td class='num'>" + (plan.lifetime_days ? plan.lifetime_days + "d" : "∞") + "</td>"
+        + "<td>" + (plan.extras || []).slice(0,4).map((flag) =>
+              '<span class="pill" style="font-size:10px">' + esc(flag) + "</span>").join(" ")
+          + ((plan.extras || []).length > 4 ? ' <span class="pill" style="font-size:10px">+'
+              + (plan.extras.length - 4) + "</span>" : "") + "</td>"
+        + '<td><div class="row-actions">'
+        + '<button class="btn sm" data-act="edit-plan" data-index="' + plan.index + '">Edit</button>'
+        + '<button class="btn sm gh" data-act="move-plan" data-key="' + esc(plan.key)
+        + '" data-dir="up" title="Move up">↑</button>'
+        + '<button class="btn sm gh" data-act="move-plan" data-key="' + esc(plan.key)
+        + '" data-dir="down" title="Move down">↓</button>'
+        + '<button class="btn sm dan" data-act="del-plan" data-key="' + esc(plan.key)
+        + '" data-name="' + esc(plan.name) + '">Delete</button>'
+        + "</div></td></tr>";
+    });
+    html += "</tbody></table>";
+  }
+  html += "</div>";
+  root.innerHTML = html;
+  root.dataset.loaded = "1";
+  wire(root, data.plans);
+}
+
+/* ── settings ─────────────────────────────────────────────────────────── */
+async function loadSettings(){
+  const root = $("#view-settings");
+  const data = await api("/admin/api/settings");
+  CATALOGUE = data;
+  let html = '<div class="note"><b>Nothing here needs a restart.</b> Every save is validated by '
+    + "parsing a throwaway configuration first: if the value would break the bot, the change is "
+    + "refused and the running config is untouched. Values are stored in the database and beat "
+    + "<code>.env</code>.</div>";
+  html += '<div class="grid g2">';
+  (data.groups || []).forEach((group) => {
+    html += '<div class="card"><div class="group-head"><h3>' + esc(group.emoji) + " "
+      + esc(group.label) + '</h3><button class="btn sm gh" data-act="reset-group" data-group="'
+      + esc(group.key) + '" title="Forget every dashboard override in this section">Reset</button>'
+      + "</div><p class='sub'>" + esc(group.blurb) + "</p>"
+      + '<div class="fields2" data-group="' + esc(group.key) + '">';
+    (group.fields || []).forEach((field) => { html += fieldHtml(field); });
+    html += '</div><div class="row-actions" style="margin-top:6px">'
+      + '<button class="btn sm pri" data-act="save-group" data-group="' + esc(group.key)
+      + '">Save ' + esc(group.label) + "</button></div></div>";
+  });
+  html += "</div>";
+  root.innerHTML = html;
+  root.dataset.loaded = "1";
+  wire(root);
+}
+
+function fieldHtml(field){
+  const id = "f_" + field.key.replace(/[^A-Za-z0-9_]/g, "_");
+  const changed = field.changed ? ' <span class="changed">● SET HERE</span>' : "";
+  let head = '<label for="' + id + '">' + esc(field.label)
+    + ' <span class="key">' + esc(field.key) + "</span>" + changed + "</label>";
+  let control = "";
+  const value = field.current === undefined || field.current === null ? "" : field.current;
+  const attrs = 'id="' + id + '" data-key="' + esc(field.key) + '" data-kind="' + esc(field.kind) + '"';
+  if (field.kind === "bool"){
+    control = '<label class="switch"><input type="checkbox" ' + attrs + " data-role='bool'"
+      + (String(value).toLowerCase() === "true" ? " checked" : "")
+      + '><span class="track"></span><span class="txt" data-role="booltxt">'
+      + (String(value).toLowerCase() === "true" ? "on" : "off") + "</span></label>";
+  } else if (field.kind === "choice"){
+    control = "<select " + attrs + " data-role='text'>";
+    (field.choices || []).forEach((choice) => {
+      control += "<option value='" + esc(choice) + "'"
+        + (choice === value ? " selected" : "") + ">" + esc(choice) + "</option>";
+    });
+    if (value && (field.choices || []).indexOf(value) < 0){
+      control += "<option value='" + esc(value) + "' selected>" + esc(value) + "</option>";
+    }
+    control += "</select>";
+  } else if (field.kind === "colour"){
+    const hex = String(value || field.default || "7C5CFF").replace(/^#/, "");
+    control = '<div class="colour-row"><input type="color" ' + attrs + " data-role='picker' value='#"
+      + esc(hex.slice(0,6)) + "'><input type='text' " + attrs + " data-role='text' maxlength='8' value='"
+      + esc(hex) + "' placeholder='7C5CFF'></div>";
+  } else if (field.kind === "multiline"){
+    control = "<textarea " + attrs + " data-role='text' placeholder='" + esc(field.placeholder || "")
+      + "'>" + esc(value) + "</textarea>";
+  } else if (field.kind === "secret"){
+    control = "<input type='password' " + attrs + " data-role='text' autocomplete='new-password' value='"
+      + esc(value) + "' placeholder='" + esc(field.masked ? "••••  (stored, not shown)"
+                                                            : (field.placeholder || "")) + "'>";
+  } else if (field.kind === "int" || field.kind === "float"){
+    control = "<input type='number' " + attrs + " data-role='text' step='"
+      + (field.kind === "int" ? "1" : "0.1") + "'"
+      + (field.min !== undefined ? " min='" + field.min + "'" : "")
+      + (field.max !== undefined ? " max='" + field.max + "'" : "")
+      + " value='" + esc(value) + "' placeholder='" + esc(field.placeholder || field.default || "") + "'>"
+      + (field.unit ? '<span class="unit">' + esc(field.unit) + "</span>" : "");
+  } else if (field.kind === "tags" && (field.choices || []).length){
+    const on = String(value || "").split(/[,+\/; ]+/).filter(Boolean);
+    control = "<input type='text' " + attrs + " data-role='text' value='" + esc(value)
+      + "' placeholder='" + esc(field.placeholder || (field.choices || []).join(", ")) + "'>"
+      + '<div class="chips">' + (field.choices || []).map((choice) =>
+          '<span class="chip' + (on.indexOf(choice) >= 0 ? " on" : "") + "' data-for='" + id
+          + "' data-value='" + esc(choice) + "'>" + esc(choice) + "</span>").join("") + "</div>";
+  } else {
+    control = "<input type='text' " + attrs + " data-role='text' value='" + esc(value)
+      + "' placeholder='" + esc(field.placeholder || field.default || "") + "'>";
+  }
+  let help = field.help ? '<div class="help">' + esc(field.help) + "</div>" : "";
+  if (field.default && field.kind !== "bool"){
+    help += '<div class="help mono" style="opacity:.75">default ' + esc(field.default)
+      + (field.changed ? ' • <a href="#" data-act="reset-key" data-key="' + esc(field.key)
+                         + '">reset</a>' : "") + "</div>";
+  }
+  return '<div class="field" data-field="' + esc(field.key) + '">' + head + control + help + "</div>";
+}
+
+/* ── people / servers / audit / export ────────────────────────────────── */
+async function loadPeople(){
+  const root = $("#view-people");
+  const data = await api("/admin/api/users?limit=200");
+  let html = '<div class="card"><h3>👥 Members</h3><p class="sub">'
+    + (data.count || 0) + " tracked. Invite balances and plan expiry live here.</p>";
+  const rows = data.users || [];
+  if (!rows.length) html += '<div class="empty">Nobody has talked to the bot yet.</div>';
+  else {
+    html += "<table><thead><tr><th>Member</th><th>Plan</th><th class='num'>Invites</th>"
+      + "<th class='num'>Servers</th><th>Last seen</th></tr></thead><tbody>";
+    rows.forEach((row) => {
+      html += "<tr><td><b>" + esc(row.username || row.user_id) + "</b>"
+        + '<div class="mono" style="color:var(--dimmer)">' + esc(row.user_id) + "</div></td>"
+        + "<td>" + esc(row.plan_key || row.plan || "—") + "</td>"
+        + "<td class='num'>" + esc(row.invites !== undefined ? row.invites : (row.invites_left || 0)) + "</td>"
+        + "<td class='num'>" + esc(row.servers !== undefined ? row.servers : "—") + "</td>"
+        + "<td class='mono' style='color:var(--dim)'>" + esc(row.last_seen || row.updated_at || "—")
+        + "</td></tr>";
+    });
+    html += "</tbody></table>";
+  }
+  root.innerHTML = html + "</div>";
+  root.dataset.loaded = "1";
+  wire(root);
+}
+
+async function loadServers(){
+  const root = $("#view-servers");
+  const data = await api("/admin/api/servers");
+  let html = '<div class="card"><h3>🧊 Servers</h3><p class="sub">' + (data.count || 0)
+    + " provisioned. Deleting a node leaves its servers as orphans — clean them with <code>"
+    + esc((STATE||{}).prefix||"!") + "orphans</code> in Discord.</p>";
+  const rows = data.servers || [];
+  if (!rows.length) html += '<div class="empty">No servers yet.</div>';
+  else {
+    html += "<table><thead><tr><th>Name</th><th>Owner</th><th>Node</th><th>Type</th>"
+      + "<th>Plan</th><th>State</th><th>Expires</th></tr></thead><tbody>";
+    rows.forEach((row) => {
+      html += "<tr><td><b>" + esc(row.name) + "</b></td><td class='mono'>"
+        + esc(row.owner_name || row.user_id || "—") + "</td><td>" + esc(row.node || "—")
+        + "</td><td>" + esc(row.type || "—") + "</td><td>" + esc(row.plan_key || "—")
+        + "</td><td>" + statusPill(row.state || "unknown") + (Number(row.suspended)
+            ? ' <span class="pill warn" style="font-size:10px">suspended</span>' : "")
+        + "</td><td class='mono' style='color:var(--dim)'>" + esc(row.expires_at || "never")
+        + "</td></tr>";
+    });
+    html += "</tbody></table>";
+  }
+  root.innerHTML = html + "</div>";
+  root.dataset.loaded = "1";
+  wire(root);
+}
+
+async function loadAudit(){
+  const root = $("#view-audit");
+  const data = await api("/admin/api/audit?limit=200");
+  let html = '<div class="card"><div class="group-head"><h3>📜 Audit log</h3>'
+    + '<div class="row-actions"><input type="text" id="auditFilter" placeholder="filter by action, e.g. plan." '
+    + 'style="padding:6px 10px;border-radius:8px;border:1px solid var(--line2);background:#191731;'
+    + 'color:var(--text);font-size:12.5px;width:190px">'
+    + '<button class="btn sm" data-act="audit-filter">Filter</button></div></div>'
+    + '<p class="sub">Newest first. Config changes record the actor, the target key and the new value '
+    + "(secrets are masked).</p>" + auditTable(data.entries || []) + "</div>";
+  root.innerHTML = html;
+  root.dataset.loaded = "1";
+  wire(root);
+}
+
+async function loadExport(){
+  const root = $("#view-export");
+  const s = (CATALOGUE && CATALOGUE.summary) || {};
+  root.innerHTML = '<div class="grid g2">'
+    + '<div class="card"><h3>💾 Export configuration</h3><p class="sub">Download the whole '
+    + "effective configuration — everything in <code>.env</code> plus every dashboard override — "
+    + "as a <code>.env</code> file you can drop onto another machine.</p>"
+    + '<div class="note">Secrets appear only if they were already in <code>.env</code>. '
+    + "Node agent keys are included, so treat the download like a credential.</div>"
+    + '<a class="btn pri" href="/admin/api/export" download>⬇ Download .env</a></div>'
+    + '<div class="card"><h3>↻ Reload</h3><p class="sub">Re-read <code>.env</code> and the stored '
+    + "settings, then rebuild the cluster, theme and entitlements. Nothing is lost; use it after "
+    + "editing <code>.env</code> by hand.</p>"
+    + '<button class="btn" data-act="reload">Reload configuration now</button>'
+    + '<h3 style="margin-top:20px">🗄️ Where things live</h3>'
+    + '<p class="sub mono" style="word-break:break-all">database: ' + esc(s.database || "") + "<br>"
+    + "env file: " + esc(s.env_file || "") + "<br>dashboard-owned values: "
+    + esc(s.dashboard_owned || 0) + "</p></div></div>";
+  root.dataset.loaded = "1";
+  wire(root);
+}
+
+/* ── modals ───────────────────────────────────────────────────────────── */
+function openModal(title, sub, fieldsHtml, actions){
+  const sheet = $("#modalSheet");
+  sheet.innerHTML = "<h3>" + esc(title) + "</h3><p class='sub'>" + sub + "</p>"
+    + '<div class="fields2" id="modalFields">' + fieldsHtml + "</div>"
+    + '<div class="acts">' + actions + "</div>";
+  $("#modal").classList.remove("hidden");
+  wire(sheet);
+  const first = $("input,select,textarea", sheet);
+  if (first) setTimeout(() => first.focus(), 60);
+}
+function closeModal(){ $("#modal").classList.add("hidden"); $("#modalSheet").innerHTML = ""; }
+$("#modal").addEventListener("click", (event) => { if (event.target.id === "modal") closeModal(); });
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !$("#modal").classList.contains("hidden")) closeModal();
+});
+
+function collectFields(scope){
+  const out = {};
+  $$("[data-key]", scope).forEach((input) => {
+    const key = input.dataset.key;
+    if (input.dataset.role === "bool"){ out[key] = input.checked ? "true" : "false"; return; }
+    if (input.dataset.role === "picker") return;         // colour swatch mirrors the text box
+    if (input.dataset.role !== "text") return;
+    out[key] = input.value;
+  });
+  return out;
+}
+
+function nodeModal(node){
+  const fields = (CATALOGUE && CATALOGUE.node_fields) || [];
+  let html = "";
+  fields.forEach((field) => {
+    const copy = Object.assign({}, field);
+    if (node){
+      if (field.key === "types") copy.current = (node.types || []).join("+");
+      else if (field.key === "tags") copy.current = (node.tags || []).join(",");
+      else if (field.key === "api_key") copy.current = "";
+      else copy.current = node[field.key] !== undefined ? String(node[field.key]) : "";
+    }
+    copy.changed = false;
+    html += fieldHtml(copy);
+  });
+  openModal(node ? "Edit node " + node.name : "Add a node",
+    node ? "Changes apply immediately; live status and running servers are kept."
+         : "Use the node's <b>Tailscale IP</b> or MagicDNS name as the host — no public IPv4 needed. "
+           + "Driver <code>agent</code> needs an API key of 16+ characters.",
+    html,
+    '<button class="btn gh" data-act="close">Cancel</button>'
+    + '<button class="btn pri" data-act="save-node" data-name="'
+    + esc(node ? node.name : "") + '">' + (node ? "Save node" : "Add node") + "</button>");
+}
+
+function planModal(plan){
+  const fields = (CATALOGUE && CATALOGUE.plan_fields) || [];
+  const paid = PLANS_MODE === "paid";
+  let html = "";
+  fields.forEach((field) => {
+    if (field.key === "price" && !paid) return;
+    if (field.key === "cost" && paid) return;
+    const copy = Object.assign({}, field);
+    if (plan){
+      if (field.key === "extras") copy.current = (plan.extras || []).join(" ");
+      else if (field.key === "allowed_types") copy.current = (plan.allowed_types || []).join("+");
+      else copy.current = plan[field.key] !== undefined ? String(plan[field.key]) : "";
+    }
+    copy.changed = false;
+    html += fieldHtml(copy);
+  });
+  openModal(plan ? "Edit " + plan.name : "Add a plan",
+    paid ? "Price is per period, in <b>" + esc(((CATALOGUE||{}).summary||{}).currency || "USD") + "</b>."
+         : "Cost is spent from the member's invite balance.",
+    html,
+    '<button class="btn gh" data-act="close">Cancel</button>'
+    + '<button class="btn pri" data-act="save-plan" data-index="' + (plan ? plan.index : 0) + '">'
+    + (plan ? "Save plan" : "Add plan") + "</button>");
+}
+
+function confirmModal(title, body, confirmLabel, action, payload){
+  openModal(title, body, "",
+    '<button class="btn gh" data-act="close">Cancel</button>'
+    + '<button class="btn dan" data-act="' + esc(action) + '" data-payload=\''
+    + esc(JSON.stringify(payload || {})) + "'>" + esc(confirmLabel) + "</button>");
+}
+
+/* ── wiring: one delegated handler for every button and chip ──────────── */
+function wire(root, plans){
+  root.addEventListener("click", async (event) => {
+    const chip = event.target.closest(".chip");
+    if (chip){
+      event.preventDefault();
+      const input = $("#" + chip.dataset.for, root);
+      if (input){
+        const field = (CATALOGUE && CATALOGUE.plan_fields || []).concat(
+                      (CATALOGUE && CATALOGUE.node_fields || [])).find(
+                      (item) => "f_" + item.key.replace(/[^A-Za-z0-9_]/g, "_") === chip.dataset.for);
+        const sep = (field && field.sep) || (input.dataset.key === "allowed_types" ||
+                    input.dataset.key === "types" ? "+" : ",");
+        const parts = input.value.split(/[,+\/; ]+/).filter(Boolean);
+        const at = parts.indexOf(chip.dataset.value);
+        if (at >= 0) parts.splice(at, 1); else parts.push(chip.dataset.value);
+        input.value = parts.join(sep);
+        chip.classList.toggle("on");
+      }
+      return;
+    }
+    const button = event.target.closest("[data-act]");
+    if (!button) return;
+    event.preventDefault();
+    const action = button.dataset.act;
+    button.disabled = true;
+    const restore = () => { button.disabled = false; };
+    try{
+      if (action === "close"){ closeModal(); return; }
+      if (action === "save-group"){
+        const group = button.dataset.group;
+        const scope = $('.fields2[data-group="' + group + '"]', root);
+        const changes = collectFields(scope);
+        const data = await api("/admin/api/settings", { method:"POST", body:{ changes } });
+        toast("Saved", Object.keys(data.changed || {}).length + " setting(s) applied live", "ok");
+        CATALOGUE = null; await loadSettings(); return;
+      }
+      if (action === "reset-group"){
+        confirmModal("Reset " + button.dataset.group + "?",
+          "Every dashboard override in this section is forgotten and <code>.env</code>/the "
+          + "built-in default wins again. Nothing else changes.",
+          "Reset section", "do-reset-group", { group: button.dataset.group });
+        return;
+      }
+      if (action === "reset-key"){
+        await api("/admin/api/settings/reset", { method:"POST", body:{ key: button.dataset.key } });
+        toast("Reset", button.dataset.key + " is back to .env/default", "ok");
+        CATALOGUE = null; await loadSettings(); return;
+      }
+      if (action === "do-reset-group"){
+        const payload = JSON.parse(button.dataset.payload || "{}");
+        await api("/admin/api/settings/reset", { method:"POST", body: payload });
+        closeModal(); toast("Reset", payload.group + " restored", "ok");
+        CATALOGUE = null; await loadSettings(); return;
+      }
+      if (action === "set-mode"){
+        const mode = button.dataset.mode;
+        confirmModal("Switch to " + mode + " mode?",
+          "Members immediately see the " + mode + " plan list and rules. Invite and paid modes "
+          + "seed their default plans if the list is empty.", "Switch mode", "do-set-mode",
+          { mode });
+        return;
+      }
+      if (action === "do-set-mode"){
+        const payload = JSON.parse(button.dataset.payload || "{}");
+        const data = await api("/admin/api/mode", { method:"POST", body: payload });
+        closeModal();
+        STATE.mode = data.mode || payload.mode;
+        $("#modePill").textContent = "mode: " + STATE.mode;
+        PLANS_MODE = STATE.mode;
+        toast("Mode switched", "now " + STATE.mode + (data.seeded ? " • seeded " + data.seeded + " plans" : ""), "ok");
+        await loadOverview(true); return;
+      }
+      if (action === "check-all"){
+        toast("Checking", "probing every node…");
+        const nodes = (await api("/admin/api/nodes")).nodes || [];
+        for (const node of nodes){
+          await api("/admin/api/nodes/" + encodeURIComponent(node.name) + "/check",
+                    { method:"POST", body:{} });
+        }
+        await loadOverview(true); toast("Done", nodes.length + " node(s) probed", "ok"); return;
+      }
+      /* nodes */
+      if (action === "add-node"){ if (!CATALOGUE) CATALOGUE = await api("/admin/api/settings");
+        nodeModal(null); return; }
+      if (action === "edit-node"){
+        const data = await api("/admin/api/nodes");
+        CATALOGUE = CATALOGUE || {}; CATALOGUE.node_fields = data.fields;
+        const node = (data.nodes || []).find((item) => item.name === button.dataset.name);
+        if (!node) throw new Error("That node is gone — reload the page.");
+        nodeModal(node); return;
+      }
+      if (action === "save-node"){
+        const fields = collectFields($("#modalFields"));
+        const name = button.dataset.name;
+        const path = name ? "/admin/api/nodes/" + encodeURIComponent(name) : "/admin/api/nodes";
+        await api(path, { method:"POST", body:{ fields } });
+        closeModal(); toast(name ? "Node updated" : "Node added", fields.name || name, "ok");
+        await loadNodes(); return;
+      }
+      if (action === "check-node"){
+        const data = await api("/admin/api/nodes/" + encodeURIComponent(button.dataset.name)
+                               + "/check", { method:"POST", body:{} });
+        const state = (data.checked || {})[button.dataset.name] || "?";
+        toast("Health check", button.dataset.name + " → " + state,
+              state === "online" ? "ok" : "bad");
+        await loadNodes(); return;
+      }
+      if (action === "park-node"){
+        const data = await api("/admin/api/nodes");
+        const node = (data.nodes || []).find((item) => item.name === button.dataset.name);
+        if (!node) throw new Error("That node is gone.");
+        const tags = (node.tags || []).filter((tag) => tag !== "maintenance");
+        if (button.dataset.on === "1") tags.push("maintenance");
+        await api("/admin/api/nodes/" + encodeURIComponent(node.name),
+                  { method:"POST", body:{ fields:{ name:node.name, host:node.host, tags } } });
+        toast(button.dataset.on === "1" ? "Node parked" : "Node back in service",
+              node.name + (button.dataset.on === "1" ? " keeps its servers but takes no new ones" : ""),
+              "ok");
+        await loadNodes(); return;
+      }
+      if (action === "del-node"){
+        const servers = Number(button.dataset.servers || 0);
+        confirmModal("Delete node " + button.dataset.name + "?",
+          servers ? "<b>" + servers + " server(s) live on it.</b> They become orphans — the bot "
+                    + "stops tracking their node, and you must delete them by hand. "
+                  : "It has no servers. ",
+          "Delete node", "do-del-node", { name: button.dataset.name });
+        return;
+      }
+      if (action === "do-del-node"){
+        const payload = JSON.parse(button.dataset.payload || "{}");
+        await api("/admin/api/nodes/" + encodeURIComponent(payload.name) + "/delete",
+                  { method:"POST", body:{} });
+        closeModal(); toast("Node deleted", payload.name, "ok");
+        await loadNodes(); return;
+      }
+      /* plans */
+      if (action === "plans-mode"){ PLANS_MODE = button.dataset.mode; await loadPlans(); return; }
+      if (action === "add-plan"){ if (!CATALOGUE || !CATALOGUE.plan_fields)
+          CATALOGUE = await api("/admin/api/settings"); planModal(null); return; }
+      if (action === "edit-plan"){
+        const data = await api("/admin/api/plans?mode=" + encodeURIComponent(PLANS_MODE));
+        CATALOGUE = CATALOGUE || {}; CATALOGUE.plan_fields = data.fields;
+        const plan = (data.plans || []).find((item) => item.index === Number(button.dataset.index));
+        if (!plan) throw new Error("That plan is gone — reload the page.");
+        planModal(plan); return;
+      }
+      if (action === "save-plan"){
+        const fields = collectFields($("#modalFields"));
+        await api("/admin/api/plans", { method:"POST",
+                  body:{ mode: PLANS_MODE, index: Number(button.dataset.index || 0), fields } });
+        closeModal(); toast("Plan saved", fields.name || "", "ok");
+        await loadPlans(); return;
+      }
+      if (action === "move-plan"){
+        await api("/admin/api/plans/move", { method:"POST",
+                  body:{ mode: PLANS_MODE, key: button.dataset.key, direction: button.dataset.dir } });
+        await loadPlans(); return;
+      }
+      if (action === "seed-plans"){
+        await api("/admin/api/plans/seed", { method:"POST", body:{ mode: PLANS_MODE } });
+        toast("Seeded", PLANS_MODE + " now has its default plan list", "ok");
+        await loadPlans(); return;
+      }
+      if (action === "del-plan"){
+        confirmModal("Delete plan " + button.dataset.name + "?",
+          "Members already on it keep their entitlement until it expires, but nobody can claim "
+          + "or buy it again.", "Delete plan", "do-del-plan", { key: button.dataset.key });
+        return;
+      }
+      if (action === "do-del-plan"){
+        const payload = JSON.parse(button.dataset.payload || "{}");
+        await api("/admin/api/plans/delete",
+                  { method:"POST", body:{ mode: PLANS_MODE, key: payload.key } });
+        closeModal(); toast("Plan deleted", payload.key, "ok");
+        await loadPlans(); return;
+      }
+      if (action === "reload"){
+        const data = await api("/admin/api/reload", { method:"POST", body:{} });
+        toast("Reloaded", (data.values || 0) + " stored value(s) re-applied", "ok");
+        await switchView(VIEW); return;
+      }
+      if (action === "audit-filter"){
+        const wanted = $("#auditFilter", root);
+        const data = await api("/admin/api/audit?limit=200&action="
+                               + encodeURIComponent(wanted ? wanted.value.trim() : ""));
+        root.innerHTML = '<div class="card"><div class="group-head"><h3>📜 Audit log</h3>'
+          + '<button class="btn sm" data-act="clear-filter">Clear filter</button></div>'
+          + auditTable(data.entries || []) + "</div>";
+        wire(root); return;
+      }
+      if (action === "clear-filter"){ await loadAudit(); return; }
+      throw new Error("Unknown action " + action);
+    } catch (err){
+      toast("⛔ " + (err.message || "Failed"), "", "bad");
+    } finally { restore(); }
+  });
+
+  /* colour swatch ⇄ text box, and bool labels */
+  root.addEventListener("input", (event) => {
+    const input = event.target;
+    if (input.dataset && input.dataset.role === "picker"){
+      const twin = $('[data-key="' + input.dataset.key + '"][data-role="text"]', root);
+      if (twin) twin.value = String(input.value || "").replace(/^#/, "").toUpperCase();
+    } else if (input.dataset && input.dataset.role === "text" && input.type === "text"
+               && /^[0-9a-fA-F]{6}$/.test(String(input.value || "").replace(/^#/, ""))){
+      const picker = $('[data-key="' + input.dataset.key + '"][data-role="picker"]', root);
+      if (picker) picker.value = "#" + String(input.value).replace(/^#/, "");
+    } else if (input.dataset && input.dataset.role === "bool"){
+      const label = $(".txt", input.closest(".switch"));
+      if (label) label.textContent = input.checked ? "on" : "off";
+    }
+  });
+}
+
+/* ── clock ────────────────────────────────────────────────────────────── */
+setInterval(() => {
+  const now = new Date();
+  const pill = $("#clockPill");
+  if (pill) pill.textContent = now.toISOString().slice(11, 19) + " UTC";
+}, 1000);
+
+/* ── boot ─────────────────────────────────────────────────────────────── */
+(async function boot(){
+  try{
+    STATE = await api("/admin/api/state");
+    if (STATE.signed_in){ CSRF = STATE.csrf || CSRF; await enter(); }
+    else showLogin();
+  } catch (err){ showLogin(err.message); }
+})();
+</script>
+</body>
+</html>

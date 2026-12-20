@@ -87,7 +87,7 @@ async def respond(interaction: discord.Interaction, *, embed: Optional[discord.E
     try:
         if interaction.response.is_done():
             return await interaction.followup.send(
-                content=content, embed=embed, view=view, ephemeral=ephomeral
+                content=content, embed=embed, view=view, ephemeral=ephemeral
             )
         await interaction.response.send_message(
             content=content, embed=embed, view=view, ephemeral=ephemeral

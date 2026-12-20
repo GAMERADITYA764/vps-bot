@@ -6,8 +6,11 @@ cluster of nodes, watch them live, forward ports, open a browser terminal, and
 manage files — while you keep three business models (free, invite-to-earn, paid
 plans), a staff panel, an audit log and a self-healing dashboard.
 
-Everything is configured from one `.env`. Nodes are reached over **Tailscale**,
-so no node needs a public IPv4 address.
+`.env` holds only what the machine owns — the bot token, the owner id, the data
+directory and the web credentials. **Everything an administrator tunes lives in
+the database** and is edited from a web dashboard at `/admin` or from `!admin`
+panels in Discord, applying live with no restart. Nodes are reached over
+**Tailscale**, so no node needs a public IPv4 address.
 
 ```
  ██╗   ██╗██████╗ ███████╗      ██████╗  ██████╗ ████████╗
@@ -29,6 +32,7 @@ so no node needs a public IPv4 address.
 - [The node agent](#the-node-agent)
 - [The live dashboard](#the-live-dashboard)
 - [The web console](#the-web-console)
+- [The admin dashboard](#the-admin-dashboard)
 - [Configuration](#configuration)
 - [Command surface](#command-surface)
 - [Project layout](#project-layout)
@@ -76,7 +80,7 @@ use.
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt          # + requirements-dev.txt for tests
 
-# 2. configuration — the wizard writes .env, generates the secrets, validates it
+# 2. configuration — four questions: token, owner id, and two generated secrets
 .venv/bin/python -m scripts.setup_env
 
 # 3. prove the configuration parses and the whole bot assembles
@@ -85,7 +89,13 @@ python3 -m venv .venv
 
 # 4. run
 .venv/bin/python -m app.main
+
+# 5. open the admin dashboard and add your nodes, plans and limits
+#    http://127.0.0.1:8788/admin   (sign in with the ADMIN_SECRET from step 2)
 ```
+
+That is the whole setup: an empty cluster is a valid starting state, because the
+nodes are added from the dashboard rather than typed into a file.
 
 No hardware yet? Point the nodes at the simulator and everything — deploy,
 ports, rebuilds, the dashboard, the web console — behaves like the real thing:
@@ -240,29 +250,88 @@ is optional rather than required.
 
 ---
 
+## The admin dashboard
+
+Two front doors onto one catalogue of settings, so a plan edited on a phone and a
+node added from a browser are the same change, validated the same way, written to
+the same audit log.
+
+**On the web** — `/admin`, served by the same process (and port) as the members'
+dashboard. Sign in with `ADMIN_SECRET`; the session is a signed cookie scoped to
+`/admin`, http-only, `SameSite=Strict`, and every mutation carries a CSRF token.
+Failed logins are throttled per address and lock out after `ADMIN_MAX_ATTEMPTS`.
+
+| Panel | What it does |
+|---|---|
+| Overview | mode, cluster totals, load, recent audit entries |
+| Nodes | add, edit, park, delete, rotate agent keys, run a health check |
+| Plans | seed the defaults, then rename, resize, reorder and delete per mode |
+| Settings | all 69 settings in 11 groups — limits, lifecycle, ports, invites, branding, palette |
+| People / Servers | members, entitlements and every server on the cluster |
+| Audit | who changed what, from which address, and whether it succeeded |
+| Export | the whole effective configuration as a `.env` you can move elsewhere |
+
+**In Discord** — the same service behind buttons and modals, for staff:
+
+| Command | Panel |
+|---|---|
+| `!adminsettings` | the hub: mode, counts, and a button per section |
+| `!nodeadmin` | the cluster: add, edit, park, delete, rotate keys |
+| `!manageplans [mode]` | plan lists: specs, terms, features, order |
+| `!setmode <free\|invite\|paid>` | switch business model (owner only) |
+| `!webadmin` | the `/admin` link, sent ephemerally |
+
+Three properties make this safe to leave running:
+
+* **Every write is validated before it is stored** by parsing a throwaway
+  configuration. A refused change applies *nothing* — a batch with one bad value
+  cannot leave the hosting half-reconfigured.
+* **Values are stored under their real `.env` key names**, so a file-typed value
+  and a dashboard-typed value are indistinguishable at runtime. Precedence is
+  dashboard → process environment → `.env` → built-in default, and "reset" means
+  *forget the override*, which returns you to the file rather than to a default.
+* **Switching mode is atomic.** Invite and paid mode are invalid without a plan
+  list, so the mode and its seeded plans are validated as one change; the bot can
+  never advertise a mode it has nothing to offer.
+
+Removing a plan writes an empty tombstone rather than deleting the key, because a
+missing key would fall back to `.env` and resurrect the plan on the next reload.
+
+---
+
 ## Configuration
 
-`.env.example` is the documentation: twelve commented sections covering identity
-and palette, Discord, mode, nodes and cluster, free specs, invite plans, paid
-plans, feature flags, the dashboard, the web console, security and storage, and
-the reserved panel field. Copy it, or let the wizard build it:
+`.env.example` is the documentation: twelve commented sections, each marked
+either `[dashboard-managed]` (built-in defaults, edited at runtime) or
+`MACHINE-OWNED` (credentials and paths that stay in the file). Copy it, or let
+the wizard build it:
 
 ```bash
-python -m scripts.setup_env                 # interactive
+python -m scripts.setup_env                 # interactive — bot + web auth only
 python -m scripts.setup_env --yes           # every default, no prompts
-python -m scripts.setup_env --mode invite --name MyHosting --force
+python -m scripts.setup_env --full          # also write nodes, plans and limits
 python -m scripts.setup_env --check-only    # validate the .env you have
 ```
 
-The wizard generates `SECRET_KEY` and one `NODE_<NAME>_API_KEY` per agent node,
-never invents a Discord token, keeps a timestamped backup before overwriting,
-offers your current values as defaults, and validates the result with the real
-parser before it finishes.
+By default the wizard asks for four things — the bot token, your user id, and two
+secrets it generates (`SECRET_KEY`, `ADMIN_SECRET`) — plus the optional channel
+and role ids. It clears the template's placeholder node so nothing bogus is
+probed, keeps a timestamped backup before overwriting, offers your current values
+as defaults, carries forward any key it did not ask about, and validates the
+result with the real parser before it finishes. `--full` is the file-only
+deployment path (a container image, ansible, a config pinned in git).
 
-Precedence is deliberate: **the environment as it was when the process started**
-(so a systemd unit or `--mode` on the command line wins) → **the `.env` file** →
+Precedence is deliberate: **the admin dashboard** (the `settings` table) →
+**the environment as it was when the process started** (so a systemd unit or
+`--mode` on the command line wins over the file) → **the `.env` file** →
 **the built-in default**. An empty line in `.env` means "use the default", and
-`Services.reload_config()` can therefore unset something as well as set it.
+clearing a field in the dashboard means "forget the override", so
+`Services.reload_config()` can unset something as well as set it.
+
+Four keys are deliberately *not* settings and cannot be edited from a dashboard:
+`DISCORD_TOKEN`, `SECRET_KEY`, `ADMIN_SECRET` and `DATA_DIR`. They are the
+machine's credentials — an administrator who could rewrite them could lock
+themselves out of a running bot, or resign their own session.
 
 The palette is configuration too — `BRAND_COLOR`, `ACCENT_COLOR`,
 `DASHBOARD_COLOR` and friends drive every embed, panel, button and web page at
@@ -315,7 +384,8 @@ app/
   main.py        entry point: CLI, preflight, --check, --selftest, --web-only
   bot.py         HostingBot: setup hook, cog loading, background loops, presence
   config.py      the .env contract: parsing, validation, plans, node specs
-  db.py          SQLite (WAL, one serialised writer, 0600, backups, schema v3)
+  settings.py    the settings catalogue: one source of truth for both dashboards
+  db.py          SQLite (WAL, one serialised writer, 0600, backups, schema v4)
   models.py      Virtualisation, NodeStatus, ServerBlueprint, Credentials, NodeResult
   security.py    passwords, encryption, rate limits, fraud score, audit log
   entitlement.py who may do what, per mode, per plan, per expiry
@@ -325,15 +395,17 @@ app/
   drivers.py     ssh · agent · mock · local node drivers
   dashboard.py   the channel-resident live dashboard keeper
   webconsole.py  console tokens + the aiohttp app (/dashboard, /api/cluster, /console)
+  admin_web.py   the /admin HTTP layer: sessions, CSRF, lockout, 25 routes
   theme.py       one embed builder, pills, meters, heat bars, sparklines, cards
   util.py        validation, formatting, secrets, async helpers
   commands/      base · core · servers · ports · plans · system · admin
-  views/         base · deploy · manage · cluster_views · plans · help · dashboard
+  views/         base · deploy · manage · cluster_views · plans · help · dashboard · admin
 agent/node_agent.py   standalone node agent (standard library only)
-scripts/setup_env.py  the .env wizard
+scripts/setup_env.py  the .env wizard (bot + web auth by default, --full for the rest)
 web/dashboard.html    the read-only dashboard (purple/blue, live polling)
 web/console.html      the browser terminal
-tests/                304 tests, no hardware required
+web/admin.html        the admin dashboard (rendered from the settings catalogue)
+tests/                482 tests, no hardware required
 ```
 
 ---
@@ -345,12 +417,16 @@ tests/                304 tests, no hardware required
 .venv/bin/python -m pytest -q
 ```
 
-304 tests across 12 modules, all running against the `mock` driver and a
+482 tests across 15 modules, all running against the `mock` driver and a
 throwaway database — no Discord token, no SSH, no LXC, no network:
 
 | Module | Covers |
 |---|---|
-| `test_config` | the `.env` contract: modes, node lines, Tailscale detection, plan shapes, colours, limits |
+| `test_config` | the `.env` contract: modes, node lines, Tailscale detection, plan shapes, colours, limits, key precedence |
+| `test_settings` | the catalogue, atomic writes, refusals, resets, nodes, plans, mode switching, persistence, export |
+| `test_admin_web` | `/admin` over real HTTP: fail-closed, sign-in, lockout, signed cookies, CSRF, every route |
+| `test_views_admin` | the Discord panels and modals: writes, refusals, permissions, Discord's component limits |
+| `test_security` | the guard: owner, staff role, administrators, bans, rate limits, the audit trail |
 | `test_util` | validation, secrets, formatting, JSON, async helpers |
 | `test_theme` | pills, meters, cards, embed limits, the configured palette |
 | `test_cluster` | placement, capacity, maintenance, health, status reporting |
@@ -361,6 +437,11 @@ throwaway database — no Discord token, no SSH, no LXC, no network:
 | `test_bot_assembly` | the real bot for all three modes, command collisions, mode isolation |
 | `test_node_agent` | the agent over real loopback HTTP: auth, payloads, honest failures |
 | `test_setup_env` | the wizard as a subprocess, judged by the real parser |
+
+Two of those modules exist because of bugs found while writing them: the staff
+role check read `.roles` off the roles *list*, so `STAFF_ROLE_ID` granted nothing
+at all, and an ephemeral reply after a `defer` raised `NameError` on a misspelt
+keyword. Neither had any coverage before; both do now.
 
 `--selftest` is the same idea from the command line: it assembles the bot, loads
 every cog, renders the dashboard, reads the cluster and resolves an entitlement,
@@ -385,6 +466,18 @@ then reports instead of hiding anything.
 - Destructive actions are confirmed, panels are author-locked, staff actions are
   audited, and the agent refuses to bind a public interface without an explicit
   flag.
+- **`/admin` fails closed**: with no `ADMIN_SECRET` every route under it answers
+  404 — there is no login form to probe — while the members' dashboard keeps
+  working. The session cookie is signed with `SECRET_KEY|ADMIN_SECRET`, so
+  rotating either one ends every session at once.
+- Every mutating admin request needs a CSRF token bound to that session, and
+  failed logins are counted per address: `ADMIN_MAX_ATTEMPTS` (default 8) then a
+  15-minute lockout, answered `429`.
+- `DISCORD_TOKEN`, `SECRET_KEY`, `ADMIN_SECRET` and `DATA_DIR` are not settings
+  and cannot be rewritten from a dashboard; an agent key is accepted but never
+  echoed back — the panels report that one is set.
+- `/admin/api/export` returns the whole effective configuration **including node
+  agent keys**. Treat that download as a credential, not a report.
 
 ---
 
@@ -395,11 +488,18 @@ then reports instead of hiding anything.
 | `DISCORD_TOKEN is missing` | Put the token in `.env`, and enable both intents in the portal |
 | Bot connects, prefix commands do nothing | Message Content Intent is off |
 | Slash commands missing | Set `GUILD_ID` for instant sync, or wait up to an hour for global sync |
-| `Every node is offline` | `tailscale status` on the node; check `NODES` host/port; try `--selftest` with `NODE_DRIVER=mock` |
+| `No nodes yet — the cluster is empty` | Expected on a fresh install: add one at `/admin` → Nodes, or with `!nodeadmin`. No restart needed |
+| `Every node is offline` | `tailscale status` on the node; check its host/port in `/admin` → Nodes; try `--selftest` with `NODE_DRIVER=mock` |
 | Deploy fails at "Install and configure SSH" | The node needs `lxc`/`incus` (or `virsh`) and root, and the image must be pullable |
 | Console link does not open | `WEB_CONSOLE_HOST` must be reachable; behind a proxy set `WEB_CONSOLE_PUBLIC_URL` |
-| `agent driver but NODE_<NAME>_API_KEY is empty` | `agent/node_agent.py --print-key`, then put it in `.env` |
+| `agent driver but NODE_<NAME>_API_KEY is empty` | `agent/node_agent.py --print-key`, then paste it into `/admin` → Nodes → **Key** (or `NODE_<NAME>_API_KEY` in `.env`) |
 | Dashboard never appears | Set `DASHBOARD_CHANNEL_ID`, or run `!dashboard here` in the channel |
+| `/admin` answers 404 | `ADMIN_SECRET` is empty — the wizard generates one; `ADMIN_WEB_ENABLED` must be `true` |
+| Signed out of `/admin` unexpectedly | `ADMIN_SESSION_HOURS` elapsed, or `SECRET_KEY`/`ADMIN_SECRET` changed — both invalidate every session |
+| `429 Too many failed attempts` | Login lockout, 15 minutes per address, after `ADMIN_MAX_ATTEMPTS` failures |
+| A dashboard change did not apply | It was refused: the reply quotes the reason and nothing was stored. `!admin reload` re-reads the database |
+| Staff cannot open the panels | Set `STAFF_ROLE_ID`, or list their ids in `ADMIN_IDS` — only the owner is staff by default |
+| A plan you deleted came back | It is still in `.env`; deleting writes a tombstone, so re-add it in the dashboard or remove the line from the file |
 
 ---
 

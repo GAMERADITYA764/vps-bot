@@ -660,6 +660,146 @@ class AdminCog(HostingCog):
             f"`{self.prefix}start <server>`.", theme=self.theme))
 
 
+    # ── the configuration dashboard ──────────────────────────────────────────
+    # Everything below used to mean editing .env and restarting.  It now writes
+    # to the database through SettingsService, which validates the change by
+    # parsing a throwaway config first and applies it to the live one, so a typo
+    # cannot take the bot down and a good value needs no restart.
+    @commands.command(name="adminsettings", aliases=["configpanel", "adminconfig",
+                                                     "settingspanel"],
+                      help="Manage mode, nodes, plans, limits and branding from Discord.")
+    @staff()
+    @throttle()
+    async def adminsettings(self, ctx: commands.Context) -> None:
+        from ..views.admin import AdminHubView
+
+        view = AdminHubView(self.services, ctx.author.id)
+        card = await view.render()
+        await self.say(ctx, card, view=view)
+
+    @commands.command(name="nodeadmin", aliases=["managenodes", "editnodes"],
+                      help="Add, edit, park, probe and remove cluster nodes.")
+    @staff()
+    @throttle()
+    async def nodeadmin(self, ctx: commands.Context) -> None:
+        from ..views.admin import NodesAdminView
+
+        view = NodesAdminView(self.services, ctx.author.id)
+        card = await view.render()
+        await self.say(ctx, card, view=view)
+
+    @commands.command(name="manageplans", aliases=["planadmin", "editplans"],
+                      help="Add, edit, reorder and delete the plan lists.")
+    @staff()
+    @throttle()
+    async def manageplans(self, ctx: commands.Context, *, mode: str = "") -> None:
+        from ..views.admin import PlansAdminView
+
+        wanted = mode.strip().lower()
+        if wanted and wanted not in ("free", "invite", "paid"):
+            await self.note(ctx, "Unknown mode",
+                            f"`{wanted}` is not a mode — choose free, invite or paid "
+                            f"(blank = the active one).")
+            return
+        view = PlansAdminView(self.services, ctx.author.id, mode=wanted or None)
+        card = await view.render()
+        await self.say(ctx, card, view=view)
+
+    @commands.command(name="setmode", aliases=["switchmode", "mode"],
+                      help="Switch between free, invite and paid mode.")
+    @owner()
+    @throttle()
+    async def setmode(self, ctx: commands.Context, *, mode: str = "") -> None:
+        from ..settings import SettingsError
+
+        wanted = mode.strip().lower()
+        if not wanted:
+            await self.note(ctx, "Which mode?",
+                            f"`{self.prefix}setmode free|invite|paid`\n\n"
+                            f"You are in **{self.config.mode.label}** right now.")
+            return
+        spinner = await self.busy(ctx, f"Switching to {wanted} mode…")
+        try:
+            result = await util.run_blocking(self.services.settings.set_mode, wanted,
+                                             actor=ctx.author)
+        except SettingsError as exc:
+            await self.done(spinner, theme.error("Mode refused", str(exc), theme=self.theme))
+            return
+        seeded = result.get("seeded") or 0
+        card = theme.success(
+            f"{self.config.mode.emoji} Now in {self.config.mode.label}",
+            "Plans, entitlements, the deploy panel and the help categories follow "
+            "immediately — nothing restarted."
+            + (f"\n\n🌱 Seeded **{seeded}** default plan(s) for this mode; rename and resize "
+               f"them with `{self.prefix}manageplans`." if seeded else ""),
+            theme=self.theme)
+        theme.add_field(card, "Plans",
+                        util.human_list([util.inline(plan.name)
+                                         for plan in self.config.plans]) or "none", False)
+        await self.done(spinner, card)
+
+    @commands.command(name="webadmin", aliases=["adminurl", "adminweb"],
+                      help="The link to the web admin dashboard.")
+    @staff()
+    @throttle()
+    async def webadmin(self, ctx: commands.Context) -> None:
+        console = getattr(self.services, "web_console", None)
+        admin = getattr(console, "admin", None) if console is not None else None
+        if admin is None or not admin.enabled:
+            missing = ("the web server is not running" if console is None
+                       else "`ADMIN_SECRET` is not set in `.env`")
+            await self.note(ctx, "Web admin unavailable",
+                            f"Cannot serve it: {missing}.\n\nRun the setup wizard "
+                            f"(`python -m scripts.setup_env`) to generate a secret, then "
+                            f"`{self.prefix}reload`.")
+            return
+        card = theme.embed(
+            "🌐 Web admin dashboard",
+            f"[Open {admin.url}]({admin.url})\n\n"
+            "Manage nodes, plans, limits and branding in a browser — the same database, the "
+            "same audit log as these panels.",
+            "dashboard", theme=self.theme,
+        )
+        theme.add_field(card, "Sign in with", "`ADMIN_SECRET` from `.env`", True)
+        theme.add_field(card, "Session", f"{self.config.admin_session_hours} h", True)
+        theme.add_field(card, "Dashboard-owned",
+                        f"{admin.status()['dashboard_owned']} value(s)", True)
+        theme.add_field(card, "Members' page",
+                        f"[{console.base_url}/dashboard]({console.base_url}/dashboard)", True)
+        card.add_field(name="\u200b", value="-# Sent to you privately.", inline=False)
+        await self.say(ctx, card, ephemeral=True)
+
+    # ── slash mirrors ────────────────────────────────────────────────────────
+    @discord.app_commands.command(name="adminconfig",
+                                  description="Manage mode, nodes, plans and limits.")
+    async def slash_adminconfig(self, interaction: discord.Interaction) -> None:
+        ctx = await self.bot.get_context(interaction)
+        await self.adminsettings.callback(self, ctx)
+
+    @discord.app_commands.command(name="nodes", description="Add, edit, park and remove nodes.")
+    async def slash_nodes(self, interaction: discord.Interaction) -> None:
+        ctx = await self.bot.get_context(interaction)
+        await self.nodeadmin.callback(self, ctx)
+
+    @discord.app_commands.command(name="manageplans", description="Edit the plan lists.")
+    @discord.app_commands.describe(mode="free, invite or paid (blank = the active mode)")
+    async def slash_manageplans(self, interaction: discord.Interaction,
+                                mode: str = "") -> None:
+        ctx = await self.bot.get_context(interaction)
+        await self.manageplans.callback(self, ctx, mode=mode)
+
+    @discord.app_commands.command(name="setmode", description="Switch hosting mode.")
+    @discord.app_commands.describe(mode="free, invite or paid")
+    async def slash_setmode(self, interaction: discord.Interaction, mode: str = "") -> None:
+        ctx = await self.bot.get_context(interaction)
+        await self.setmode.callback(self, ctx, mode=mode)
+
+    @discord.app_commands.command(name="webadmin", description="Link to the web dashboard.")
+    async def slash_webadmin(self, interaction: discord.Interaction) -> None:
+        ctx = await self.bot.get_context(interaction)
+        await self.webadmin.callback(self, ctx)
+
+
 async def panel_step(message: Optional[discord.Message], index: int, total: int,
                      label: str) -> None:
     from ..views.base import safe_edit

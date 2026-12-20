@@ -48,6 +48,7 @@ from .models import (
     os_label,
 )
 from .security import AuditLog, Guard, PermissionDenied, RateLimiter
+from .settings import SettingsService
 
 LOGGER = logging.getLogger("services")
 
@@ -1302,13 +1303,26 @@ class Services:
                                      self.audit, self.ports, self.entitlements,
                                      self.naming, self.secrets)
         self.nodes = NodeService(config, self.repo, self.cluster, self.servers, self.audit)
+        #: Dashboard-owned configuration: plans, nodes, limits, branding.  Lives
+        #: in the database, is edited from ``/admin`` and ``!admin``, and is
+        #: applied here so ``.env`` only has to carry the bot's own credentials.
+        self.settings = SettingsService(config, self.repo, audit=self.audit,
+                                        cluster=self.cluster)
+        # A reload re-parses this very object in place, then re-syncs everything
+        # that cached a derived value (theme, entitlements, cluster nodes).
+        config.on_reload(self.reload_config)
         self.started_at = util.utcnow()
         # The cluster reads server counts from the database at boot.
         self.cluster.recount_from(self.repo.all_servers())
 
     # ── lifecycle ────────────────────────────────────────────────────────────
     def start(self) -> None:
-        """Start the cluster health loop (call from the bot's setup hook)."""
+        """Apply dashboard settings, then start the cluster health loop.
+
+        Settings are loaded first so nodes added through the admin dashboard are
+        registered before the first health check runs.
+        """
+        self.settings.load()
         self.cluster.start()
 
     async def stop(self) -> None:
@@ -1339,6 +1353,9 @@ class Services:
         self.nodes.config = config
         self.cluster.config = config
         self.cluster.options = config.cluster
+        self.settings.config = config
+        self.settings.audit = self.audit
+        self.settings.cluster = self.cluster
         for spec in config.nodes:
             self.cluster.register(spec)
         for name in [node.name for node in self.cluster.nodes
@@ -1378,5 +1395,5 @@ def _driver_factory(config: Config) -> Callable[[Any], NodeDriver]:
 
 __all__ = [
     "DeploymentRequest", "NamingService", "NodeService", "PortService", "PROVISION_STEPS",
-    "REBUILD_STEPS", "ServerService", "Services",
+    "REBUILD_STEPS", "ServerService", "Services", "SettingsService",
 ]

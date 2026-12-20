@@ -609,6 +609,27 @@ class NodeSpec:
             return False
         return group in ("", "default", "all", "*") or self.group == group or group == self.name
 
+    def as_env_value(self) -> str:
+        """Round-trip back into ``NODES`` syntax.
+
+        The admin dashboard stores the cluster as a list of these strings, so a
+        node edited through a form comes back byte-identical to one typed into
+        ``.env`` — one grammar, two front doors.  The API key is *not* part of
+        this string; it lives in its own ``NODE_<NAME>_API_KEY`` setting.
+        """
+        types = "+".join(t.value for t in self.types) or "lxc"
+        # ";" not ",": a comma would end this record early, because NODES itself
+        # is a comma-separated list.  parse_node splits tags on [,; ] so either
+        # reads back the same, but only one survives the round trip.
+        tags = ";".join(self.tags)
+        return (f"{self.name}:{self.host}:{self.port}:{self.driver}:{self.group}:"
+                f"{types}:{self.max_servers}:{self.region}:{tags}")
+
+    @property
+    def api_key_setting(self) -> str:
+        """The setting name that holds this node's agent key."""
+        return f"NODE_{self.name.upper().replace('-', '_')}_API_KEY"
+
 
 _NODE_FIELDS = 8  # host port driver group types max_servers region tags
 
@@ -811,6 +832,11 @@ class Config:
     invite_bonus_per_stay_hours: int = 0
     starting_invites: int = 0
     max_invites_per_user: int = 100000
+    #: Billing period, in days, stamped onto every plan of its kind.  Held on the
+    #: config as well as on the plans so the admin dashboard can show the value in
+    #: force rather than only what one plan happens to carry.
+    invite_period_days: int = 30
+    paid_period_days: int = 30
 
     # Live dashboard: one pinned message in a channel that shows the cluster and
     # lets staff and members drive their servers with buttons.
@@ -826,12 +852,49 @@ class Config:
     web_console_public_base: str = ""
     web_console_pin: bool = True
 
+    # Admin dashboard.  The secret is a *credential*, so it stays in .env with
+    # the token: everything an administrator tunes lives in the database instead.
+    # Without a secret the admin pages are not served at all — fail closed.
+    admin_web_enabled: bool = True
+    admin_secret: str = ""
+    admin_session_hours: int = 12
+    admin_max_attempts: int = 8
+
     motd: str = ""
     welcome_dm: bool = True
     dm_credentials: bool = True
 
     # Anything the operator put in .env that we do not model explicitly.
     extra: Dict[str, str] = field(default_factory=dict)
+
+    #: The file this configuration was parsed from, so it can reload itself.
+    env_path: Optional[Path] = None
+    #: Called after a successful in-place reload (the settings store uses it to
+    #: tell the cluster and the dashboard that the world just changed).
+    reload_listeners: List[Any] = field(default_factory=list, repr=False, compare=False)
+
+    # ── live reload ──────────────────────────────────────────────────────────
+    def reload(self, env_path: Optional[Path] = None) -> "Config":
+        """Re-parse every source into *this* object and notify listeners.
+
+        Reloading in place is what makes the admin dashboard possible: cogs,
+        services, views and the cluster manager all hold a reference to this one
+        ``Config``, so a plan or node edited through the web UI takes effect
+        without a restart and without a hunt for stale copies.
+        """
+        populate_config(self, env_path or self.env_path)
+        for listener in list(self.reload_listeners):
+            try:
+                listener(self)
+            except Exception as exc:  # pragma: no cover - a bad listener must not
+                LOGGER.warning("reload listener failed: %s", exc)  # break the reload
+        return self
+
+    def on_reload(self, listener: Any) -> Any:
+        """Register ``listener(config)``; returns it so it can be used inline."""
+        if listener not in self.reload_listeners:
+            self.reload_listeners.append(listener)
+        return listener
 
     # ── lookups ──────────────────────────────────────────────────────────────
     @property
@@ -915,24 +978,65 @@ def _read_env_file(path: Path) -> Dict[str, str]:
 #: Environment as seen before the first ``load_config`` of this process.
 _STARTUP_ENV: Optional[Dict[str, str]] = None
 
+#: Everything an administrator changed through the dashboard — web or Discord.
+#: These live in the database (``app.settings``), beat every other source, and
+#: are re-applied on every parse, so a plan edited at 3am survives a restart
+#: without anybody touching ``.env``.  An empty string means "cleared": the key
+#: is then resolved from its default, never from the file, so the dashboard can
+#: always undo itself.
+_RUNTIME_OVERLAY: Dict[str, str] = {}
+
+
+def runtime_overlay() -> Dict[str, str]:
+    """A copy of the dashboard-owned settings currently in force."""
+    return dict(_RUNTIME_OVERLAY)
+
+
+def set_runtime_overlay(values: Optional[Dict[str, Any]]) -> None:
+    """Replace the dashboard overlay wholesale (used at startup and on reload)."""
+    _RUNTIME_OVERLAY.clear()
+    for key, value in (values or {}).items():
+        _RUNTIME_OVERLAY[str(key)] = _clean(value)
+
+
+def update_runtime_overlay(**pairs: Any) -> None:
+    """Merge single settings into the overlay; ``None`` removes the key."""
+    for key, value in pairs.items():
+        if value is None:
+            _RUNTIME_OVERLAY.pop(key, None)
+        else:
+            _RUNTIME_OVERLAY[key] = _clean(value)
+
 
 def load_config(env_path: Optional[Path] = None, *, require_token: bool = False) -> Config:
-    """Read and validate the configuration.
+    """Read and validate the configuration into a fresh :class:`Config`."""
+    return populate_config(Config(), env_path, require_token=require_token)
+
+
+def populate_config(config: Config, env_path: Optional[Path] = None, *,
+                    require_token: bool = False) -> Config:
+    """Parse every source into ``config`` **in place** and validate it.
 
     Parameters
     ----------
+    config:
+        The object to fill.  Passing an already-live ``Config`` reloads it: every
+        holder of that reference — cogs, services, the cluster manager, views —
+        sees the new values immediately, which is what makes dashboard edits
+        take effect without a restart.
     env_path:
         Settings file to read.  Defaults to ``.env`` in the repository root.
-        Values that were already in the process environment *when the bot
-        started* win, which keeps container/systemd deployments working without
-        a file.  Values this function itself exported on an earlier call do not:
-        otherwise ``Services.reload_config`` would re-read the old file forever.
+        The dashboard overlay wins, then values that were already in the process
+        environment *when the bot started* (so container/systemd deployments
+        work without a file), then this file, then the built-in default.  Values
+        this function itself exported on an earlier call do not: otherwise
+        ``Services.reload_config`` would re-read the old file forever.
     require_token:
         When ``True`` a missing ``DISCORD_TOKEN`` raises :class:`ConfigError`.
         The entry point passes ``True``; the test-suite and ``--check-config``
         do not, so the rest of the file can still be validated.
     """
-    path = Path(env_path) if env_path else ROOT_DIR / ".env"
+    path = Path(env_path) if env_path else (config.env_path or ROOT_DIR / ".env")
     file_values = _read_env_file(path)
     # Remember the environment as it was before this process ever read a .env,
     # so "the environment wins" means systemd/docker, not our own earlier load.
@@ -946,22 +1050,27 @@ def load_config(env_path: Optional[Path] = None, *, require_token: bool = False)
             pass
 
     def get(key: str, default: str = "") -> str:
-        # Precedence: the environment as it was when the process started (so
-        # `--mode` and a systemd unit both win), then this file, then the
-        # default.  The *current* os.environ is deliberately not consulted: this
-        # function exports the file into it, so reading it back would resurrect
-        # values from a previously loaded file — an empty line in .env must mean
-        # "use the default", and a reload must be able to unset something.
+        # Precedence: the admin dashboard (database), then the environment as it
+        # was when the process started (so `--mode` and a systemd unit both win),
+        # then this file, then the default.  The *current* os.environ is
+        # deliberately not consulted: this function exports the file into it, so
+        # reading it back would resurrect values from a previously loaded file —
+        # an empty line in .env must mean "use the default", and a reload must be
+        # able to unset something.  A key present in the overlay stops there even
+        # when its value is empty, so clearing a setting in the dashboard really
+        # does clear it.
+        if key in _RUNTIME_OVERLAY:
+            return _clean(_RUNTIME_OVERLAY[key]) or _clean(default)
         value = _STARTUP_ENV.get(key) or ""
         if not value:
             value = file_values.get(key) or ""
         return _clean(value) or _clean(default)
 
-    known_keys = set(file_values) | {
+    known_keys = set(file_values) | set(_RUNTIME_OVERLAY) | {
         k for k in os.environ if k.isupper() or k.startswith(("NODE_", "INVITE_", "PAID_"))
     }
 
-    config = Config()
+    config.env_path = path
 
     # ── identity / branding ──────────────────────────────────────────────────
     branding = Branding()
@@ -1071,8 +1180,15 @@ def load_config(env_path: Optional[Path] = None, *, require_token: bool = False)
     cluster.ipv6_prefix = get("IPV6_PREFIX", "")
     config.cluster = cluster
 
-    api_keys = {key: _clean(value) for key, value in list(os.environ.items()) + list(file_values.items())
-                if key.endswith("_API_KEY")}
+    # Agent keys follow the same precedence as every other setting: dashboard >
+    # process env > file.  Reading *live* ``os.environ`` here instead of the
+    # startup snapshot gave the file priority over an injected environment
+    # variable, and picked up values this module had itself exported through
+    # ``load_dotenv`` on an earlier parse — so a key from one configuration could
+    # follow a node of the same name into the next one.
+    api_keys = {key: _clean(value)
+                for key, value in list(file_values.items()) + list(_STARTUP_ENV.items())
+                + list(_RUNTIME_OVERLAY.items()) if key.endswith("_API_KEY")}
 
     raw_nodes = get("NODES", "")
     nodes: List[NodeSpec] = []
@@ -1141,40 +1257,39 @@ def load_config(env_path: Optional[Path] = None, *, require_token: bool = False)
     config.limits = limits
 
     # ── plans ────────────────────────────────────────────────────────────────
+    # The billing period is read once and stamped onto every plan of its kind.
+    # It is kept on the config as well so the admin dashboard can show the value
+    # in force rather than only what a plan happens to carry.
+    invite_period = _integer(get("INVITE_PERIOD_DAYS"), 30,
+                             key="INVITE_PERIOD_DAYS", minimum=1)
+    paid_period = _integer(get("PAID_PERIOD_DAYS"), 30,
+                           key="PAID_PERIOD_DAYS", minimum=1)
+    config.invite_period_days = invite_period
+    config.paid_period_days = paid_period
     invite_plans = _collect_plans(get, file_values, "INVITE_PLAN", kind="invite",
-                                  currency=config.currency,
-                                  period_days=_integer(get("INVITE_PERIOD_DAYS"), 30,
-                                                       key="INVITE_PERIOD_DAYS", minimum=1))
+                                  currency=config.currency, period_days=invite_period)
     paid_plans = _collect_plans(get, file_values, "PAID_PLAN", kind="paid",
-                                currency=config.currency,
-                                period_days=_integer(get("PAID_PERIOD_DAYS"), 30,
-                                                     key="PAID_PERIOD_DAYS", minimum=1))
+                                currency=config.currency, period_days=paid_period)
 
-    expected = {"invite": 6, "paid": 5}
+    # The plan lists are free-form: the admin dashboard adds, removes and
+    # reorders them, so only "invite/paid mode with no plans at all" is an error.
     if config.mode is HostingMode.INVITE and not invite_plans:
         raise ConfigError(
-            "OPERATING_MODE=invite but no INVITE_PLAN_1 … INVITE_PLAN_6 are set. "
-            "Copy them from .env.example."
+            "OPERATING_MODE=invite but no invite plans are defined. Add them in the admin "
+            "dashboard (Plans → Invite → Seed defaults), or set INVITE_PLAN_1 … in .env."
         )
     if config.mode is HostingMode.PAID and not paid_plans:
         raise ConfigError(
-            "OPERATING_MODE=paid but no PAID_PLAN_1 … PAID_PLAN_5 are set. "
-            "Copy them from .env.example."
+            "OPERATING_MODE=paid but no paid plans are defined. Add them in the admin "
+            "dashboard (Plans → Paid → Seed defaults), or set PAID_PLAN_1 … in .env."
         )
-    for kind, plans in (("invite", invite_plans), ("paid", paid_plans)):
-        want = expected[kind]
-        if plans and len(plans) != want:
-            LOGGER.warning(
-                "%s mode expects exactly %d %s_PLAN_n entries, found %d — the bot will use what is there.",
-                kind, want, kind.upper(), len(plans),
-            )
 
     config.invite_plans = invite_plans
     config.paid_plans = paid_plans
     config.fallback_plan = parse_plan(
         get("FREE_PLAN", _FALLBACK_INVITE_PLAN), kind="invite", index=0,
         currency=config.currency,
-        period_days=_integer(get("INVITE_PERIOD_DAYS"), 30, key="INVITE_PERIOD_DAYS", minimum=1),
+        period_days=invite_period,
     )
     # In free mode the .env limits are the plan, so keep them consistent.
     if config.mode is HostingMode.FREE:
@@ -1224,6 +1339,13 @@ def load_config(env_path: Optional[Path] = None, *, require_token: bool = False)
     config.web_console_pin = _truthy(get("WEB_CONSOLE_PIN", "true"), True)
 
     # ── misc ─────────────────────────────────────────────────────────────────
+    config.admin_web_enabled = _truthy(get("ADMIN_WEB_ENABLED", "true"), True)
+    config.admin_secret = get("ADMIN_SECRET")
+    config.admin_session_hours = _integer(get("ADMIN_SESSION_HOURS"), 12,
+                                          key="ADMIN_SESSION_HOURS", minimum=1, maximum=720)
+    config.admin_max_attempts = _integer(get("ADMIN_MAX_ATTEMPTS"), 8,
+                                         key="ADMIN_MAX_ATTEMPTS", minimum=3, maximum=100)
+
     config.motd = get("HOST_MOTD", "")
     config.welcome_dm = _truthy(get("WELCOME_DM", "true"), True)
     config.dm_credentials = _truthy(get("DM_CREDENTIALS", "true"), True)
@@ -1254,11 +1376,13 @@ def load_config(env_path: Optional[Path] = None, *, require_token: bool = False)
         "DASHBOARD_REFRESH", "DASHBOARD_TITLE", "DASHBOARD_WEB", "DASHBOARD_COLOR",
         "PLUM_COLOR", "ACCENT_COLOR", "SECONDARY_COLOR",
         "DM_CREDENTIALS", "DEFAULT_OS",
+        "ADMIN_WEB_ENABLED", "ADMIN_SECRET", "ADMIN_SESSION_HOURS", "ADMIN_MAX_ATTEMPTS",
     }
     config.extra = {
         key: _clean(value)
-        for key, value in file_values.items()
+        for key, value in {**file_values, **_RUNTIME_OVERLAY}.items()
         if key not in modelled and not key.endswith("_API_KEY")
+        and _clean(value)
         and not re.fullmatch(r"(INVITE|PAID)_PLAN_\d+", key)
     }
 
@@ -1279,6 +1403,13 @@ def _collect_plans(get: Any, file_values: Dict[str, str], prefix: str, *, kind: 
     for key, value in file_values.items():
         if value and key not in startup:
             sources[key] = value
+    # The dashboard overlay wins outright and can also *delete* a plan: an empty
+    # value drops the key so a plan removed in the admin UI is gone on reload.
+    for key, value in _RUNTIME_OVERLAY.items():
+        if _clean(value):
+            sources[key] = _clean(value)
+        else:
+            sources.pop(key, None)
     for key, value in sources.items():
         match = re.fullmatch(rf"{prefix}_(\d+)", key)
         if match and _clean(value):

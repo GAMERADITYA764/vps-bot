@@ -20,12 +20,29 @@ Sub-modules
 ``help``            the help registry and its browsable panel.
 ``dashboard``       the live, channel-resident dashboard and its per-member
                     server picker / action dispatcher.
+``admin``           the staff configuration panels: mode, nodes, plans, the
+                    setting catalogue and the audit log — the Discord half of
+                    the same ``SettingsService`` that backs ``/admin``.
 
 The public names below are what the command layer imports.
 """
 
 from __future__ import annotations
 
+from .admin import (
+    AdminHubView,
+    AuditAdminView,
+    NodeKeyModal,
+    NodeModal,
+    NodeMoreModal,
+    NodesAdminView,
+    PlanPlaceModal,
+    PlanSpecsModal,
+    PlanTermsModal,
+    PlansAdminView,
+    SettingModal,
+    SettingsView,
+)
 from .base import (
     BaseView,
     ConfirmView,
@@ -74,8 +91,8 @@ from .manage import (
 from .plans import FreeTierView, InviteCard, PaidPlansView, PlansView, claim_plan
 
 __all__ = [
-    "ACTIONS", "AdvancedView", "BaseView", "CATEGORIES", "CATEGORY_ORDER", "ClusterPanel",
-    "DashboardPanel",
+    "ACTIONS", "AdminHubView", "AdvancedView", "AuditAdminView", "BaseView", "CATEGORIES",
+    "CATEGORY_ORDER", "ClusterPanel", "DashboardPanel",
     "ConfirmView", "DEFAULT_TIMEOUT", "DeployState", "DeployView", "ExecModal",
     "FreeTierView", "HelpEntry", "HelpRegistry", "HelpView", "InviteCard", "LivePanel",
     "LiveServerPanel", "ManageView", "MigrateView", "NameModal", "NodePanel", "OrphanPanel",
