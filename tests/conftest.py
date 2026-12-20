@@ -25,7 +25,7 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from app import util                                    # noqa: E402
-from app.config import load_config                      # noqa: E402
+from app.config import load_config, set_runtime_overlay  # noqa: E402
 from app.drivers import MockDriver                      # noqa: E402
 from app.services import Services                       # noqa: E402
 
@@ -77,6 +77,9 @@ WEB_CONSOLE_ENABLED=true
 WEB_CONSOLE_HOST=127.0.0.1
 WEB_CONSOLE_PORT=8799
 WEB_CONSOLE_PIN=true
+ADMIN_WEB_ENABLED=true
+ADMIN_SECRET=test-admin-secret-value
+ADMIN_SESSION_HOURS=12
 BOT_OWNER_ID={owner}
 STAFF_ROLE_ID={staff}
 GUILD_ID=
@@ -158,6 +161,20 @@ def config(env_file):
         return load_config(env_file(mode, **overrides), require_token=False)
 
     return make
+
+
+@pytest.fixture(autouse=True)
+def reset_runtime_overlay():
+    """Isolate the dashboard-owned settings between tests.
+
+    ``app.config._RUNTIME_OVERLAY`` is process-global and beats every other
+    source, so a test that stores a plan or a node would otherwise change what
+    every later test in the session sees.  Clearing it on both sides keeps each
+    test on the documented precedence: environment > file > default.
+    """
+    set_runtime_overlay({})
+    yield
+    set_runtime_overlay({})
 
 
 @pytest.fixture

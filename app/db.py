@@ -43,7 +43,7 @@ from .config import Config, HostingMode, NodeStatus, Virtualisation
 
 LOGGER = logging.getLogger("db")
 
-SCHEMA_VERSION = 3
+SCHEMA_VERSION = 4
 
 #: Columns that hold JSON and are decoded on read.
 JSON_COLUMNS = frozenset({
@@ -215,6 +215,13 @@ CREATE TABLE IF NOT EXISTS orders (
     meta        TEXT NOT NULL DEFAULT '{}'
 );
 CREATE INDEX IF NOT EXISTS idx_orders_user ON orders(user_id, status);
+
+CREATE TABLE IF NOT EXISTS settings (
+    key        TEXT PRIMARY KEY,
+    value      TEXT NOT NULL DEFAULT '',
+    updated_at TEXT NOT NULL,
+    updated_by TEXT NOT NULL DEFAULT ''
+);
 """
 
 _MIGRATIONS: Dict[int, Sequence[str]] = {
@@ -230,6 +237,13 @@ _MIGRATIONS: Dict[int, Sequence[str]] = {
         "currency TEXT NOT NULL DEFAULT 'USD', period_days INTEGER NOT NULL DEFAULT 30,"
         "status TEXT NOT NULL DEFAULT 'pending', reference TEXT NOT NULL DEFAULT '',"
         "created_at TEXT NOT NULL, paid_at TEXT, expires_at TEXT, meta TEXT NOT NULL DEFAULT '{}')",
+    ),
+    4: (
+        # Dashboard-owned configuration: .env now carries only the bot and the
+        # web console, everything else an admin edits is stored here.
+        "CREATE TABLE IF NOT EXISTS settings ("
+        "key TEXT PRIMARY KEY, value TEXT NOT NULL DEFAULT '',"
+        "updated_at TEXT NOT NULL, updated_by TEXT NOT NULL DEFAULT '')",
     ),
 }
 
@@ -458,6 +472,34 @@ class Database:
     def settings(self) -> Dict[str, Any]:
         return {row["key"]: row["value"] for row in self.all("SELECT key, value FROM meta")}
 
+    # ── dashboard-owned configuration ────────────────────────────────────────
+    # ``meta`` holds runtime bookkeeping (dashboard message ids, brand
+    # sequences).  The ``settings`` table holds *configuration* an administrator
+    # changed through the web or Discord dashboard: plans, nodes, limits,
+    # branding.  Keeping them apart means a settings wipe never loses a
+    # deployment record, and every row can say who changed it and when.
+    def config_values(self) -> Dict[str, str]:
+        return {row["key"]: row["value"] for row in self.all("SELECT key, value FROM settings")}
+
+    def config_rows(self) -> List[Dict[str, Any]]:
+        return self.all("SELECT key, value, updated_at, updated_by FROM settings ORDER BY key")
+
+    def config_value(self, key: str, default: str = "") -> str:
+        value = self.scalar("SELECT value FROM settings WHERE key = ?", (key,))
+        return default if value is None else str(value)
+
+    def config_write(self, key: str, value: Any, *, actor: str = "") -> None:
+        self.write(
+            """INSERT INTO settings (key, value, updated_at, updated_by) VALUES (?, ?, ?, ?)
+               ON CONFLICT(key) DO UPDATE SET value = excluded.value,
+                                              updated_at = excluded.updated_at,
+                                              updated_by = excluded.updated_by""",
+            (str(key), "" if value is None else str(value), _now(), str(actor)),
+        )
+
+    def config_delete(self, key: str) -> bool:
+        return bool(self.write("DELETE FROM settings WHERE key = ?", (str(key),)))
+
     # ── stats ────────────────────────────────────────────────────────────────
     def counts(self) -> Dict[str, int]:
         """Headline numbers for the status embed."""
@@ -523,6 +565,19 @@ class Repository:
 
     def settings(self) -> Dict[str, Any]:
         return self.db.settings()
+
+    # ── dashboard-owned configuration (see ``Database.config_*``) ────────────
+    def config_values(self) -> Dict[str, str]:
+        return self.db.config_values()
+
+    def config_rows(self) -> List[Dict[str, Any]]:
+        return self.db.config_rows()
+
+    def config_write(self, key: str, value: Any, *, actor: str = "") -> None:
+        self.db.config_write(key, value, actor=actor)
+
+    def config_delete(self, key: str) -> bool:
+        return self.db.config_delete(key)
 
     def set_setting(self, key: str, value: Any) -> None:
         """Store one operator/runtime setting (dashboard message id, …)."""

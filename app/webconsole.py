@@ -93,6 +93,8 @@ class WebConsole:
         self._site: Any = None
         self._sessions: Dict[str, "ConsoleSession"] = {}
         self._started = False
+        #: The ``/admin`` half of this server, created by :meth:`build_app`.
+        self.admin: Any = None
         #: Set by :class:`~app.bot.HostingBot` so ``/api/cluster`` can serve the
         #: exact same snapshot the Discord dashboard renders.
         self.dashboard: Any = None
@@ -124,12 +126,17 @@ class WebConsole:
             return False
 
     def stats(self) -> Dict[str, Any]:
+        admin = self.admin.status() if self.admin is not None else {
+            "enabled": bool(self.config.admin_web_enabled and self.config.admin_secret),
+            "configured": bool(self.config.admin_secret), "url": "",
+        }
         return {
             "enabled": self.enabled,
             "running": self._started,
             "sessions": len(self._sessions),
             "interactive": self.interactive,
             "base_url": self.base_url,
+            "admin": admin,
         }
 
     # ── tokens ───────────────────────────────────────────────────────────────
@@ -221,6 +228,13 @@ class WebConsole:
 
         app = web.Application(client_max_size=256 * 1024)
         app[_app_key()] = self
+        # The admin dashboard rides on the same server: one port, one TLS story,
+        # and the operator only has to open one firewall rule.
+        from .admin_web import AdminWeb
+
+        self.admin = AdminWeb(self.services, self.config)
+        self.admin.dashboard = self.dashboard
+        self.admin.mount(app)
         app.router.add_get("/", self._handle_index)
         app.router.add_get("/healthz", self._handle_health)
         app.router.add_get("/dashboard", self._handle_dashboard_page)
