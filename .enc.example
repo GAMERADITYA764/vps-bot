@@ -1,0 +1,24 @@
+# Vector Node — Clean Environment Configuration
+# Copy this file to .env and fill in DISCORD_TOKEN and BOT_OWNER_ID.
+# Everything else (nodes, plans, limits, branding, emojis) is configured in /admin.
+
+# ── Discord Bot ─────────────────────────────────────────────────────────────
+DISCORD_TOKEN=
+BOT_OWNER_ID=
+HOSTING_NAME=Vector Node
+
+# ── Security Keys (generate with: python -m scripts.setup_env) ──────────────
+SECRET_KEY=
+ADMIN_SECRET=
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=
+
+# ── Web Portal & Admin Dashboard ────────────────────────────────────────────
+WEB_CONSOLE_ENABLED=true
+WEB_CONSOLE_HOST=0.0.0.0
+WEB_CONSOLE_PORT=8788
+WEB_CONSOLE_PUBLIC_URL=
+ADMIN_WEB_ENABLED=true
+
+# ── Storage ─────────────────────────────────────────────────────────────────
+DATA_DIR=data
