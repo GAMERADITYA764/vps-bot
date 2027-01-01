@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>__BRAND__ • Member VPS Portal</title>
+<style>
+  :root{--bg:#09090b;--card:#111113;--card2:#18181b;--line:#27272a;--text:#fafafa;--muted:#a1a1aa;
+        --accent:__ACCENT__;--accent2:__ACCENT2__;--ok:#10b981;--warn:#f59e0b;--bad:#f43f5e}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--text);
+       font-family:Inter,ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+       min-height:100vh;display:flex;flex-direction:column}
+  .wrap{width:100%;max-width:980px;margin:0 auto;padding:22px 18px 28px;flex:1;display:flex;flex-direction:column}
+  .top{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;margin-bottom:24px}
+  .brand{display:flex;align-items:center;gap:12px}
+  .brand h1{margin:0;font-size:1.2rem;letter-spacing:-.02em}
+  .brand p{margin:2px 0 0;color:var(--muted);font-size:.82rem}
+  .btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:10px 16px;border-radius:9px;border:1px solid var(--line);
+       background:var(--card2);color:var(--text);font-weight:600;font-size:.88rem;cursor:pointer;text-decoration:none}
+  .btn:hover{border-color:var(--accent)}
+  .btn.pri{background:linear-gradient(135deg,var(--accent),var(--accent2));border-color:transparent;color:#fff}
+  .btn.sm{padding:6px 11px;font-size:.78rem;border-radius:8px}
+  .btn.bad{border-color:rgba(244,63,94,.4);color:var(--bad)}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:22px;margin-bottom:16px}
+  .center-stage{flex:1;display:flex;align-items:center;justify-content:center;padding:20px 0}
+  .center-card{width:100%;max-width:440px;text-align:center;padding:30px 26px}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+  .badge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:.74rem;font-weight:600;background:rgba(255,255,255,.07)}
+  .badge.on{background:rgba(16,185,129,.15);color:var(--ok)}
+  .badge.off{background:rgba(244,63,94,.15);color:var(--bad)}
+  .meta{color:var(--muted);font-size:.84rem;margin:8px 0 16px;line-height:1.5}
+  .actions{display:flex;gap:8px;flex-wrap:wrap}
+  .hidden{display:none !important}
+  code{background:rgba(255,255,255,.07);padding:2px 6px;border-radius:6px;font-size:.82rem}
+  footer{margin-top:auto;padding-top:18px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;color:var(--muted);font-size:.8rem}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="top">
+    <div class="brand">
+      <div id="portalLogo" style="width:38px;height:38px;border-radius:9px;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),var(--accent2));font-size:18px;flex:none;overflow:hidden">⚡</div>
+      <div>
+        <h1>__BRAND__</h1>
+        <p>__TAGLINE__</p>
+      </div>
+    </div>
+    <div id="userBar">
+      <a class="btn sm" href="/admin">🛡️ Admin</a>
+    </div>
+  </div>
+
+  <div id="guestStage" class="center-stage">
+    <div id="guestCard" class="card center-card">
+      <div id="guestLogo" style="width:52px;height:52px;border-radius:12px;display:grid;place-items:center;background:linear-gradient(135deg,var(--accent),var(--accent2));font-size:24px;margin:0 auto 14px;overflow:hidden">⚡</div>
+      <h2 style="margin:0 0 8px;font-size:1.3rem">Login with Discord</h2>
+      <p class="meta">Connect your Discord account to manage your VPS instances, power controls, and plan limits.</p>
+      <div id="oauthNote" class="meta hidden" style="color:var(--warn)">
+        ⚠️ Discord OAuth2 is not configured yet. Ask an administrator to set <code>DISCORD_CLIENT_ID</code> and <code>DISCORD_CLIENT_SECRET</code> in <b>/admin → Settings</b>.
+      </div>
+      <a class="btn pri" id="connectBtn" href="/auth/discord" style="width:100%">🔗 Login with Discord</a>
+    </div>
+  </div>
+
+  <div id="memberArea" class="hidden">
+    <div class="card" id="planCard"></div>
+    <h3 style="margin:20px 0 12px">Your Servers</h3>
+    <div class="grid" id="serversGrid"></div>
+  </div>
+
+  <footer>
+    <div style="display:flex;align-items:center;gap:8px">
+      <img id="portalFootLogo" src="__FOOTER_LOGO__" alt="" style="width:20px;height:20px;border-radius:5px;object-fit:cover;display:none">
+      <span>__BRAND__</span>
+    </div>
+    <span>__CREDIT__</span>
+  </footer>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+function esc(s){return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]))}
+(function(){
+  const u = "__ICON__", fu = "__FOOTER_LOGO__";
+  const ok = (v) => /^(https?:\/\/|\/assets\/)/i.test(v || "");
+  if (ok(u)) {
+    const img = '<img src="' + esc(u) + '" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:inherit">';
+    $("portalLogo").innerHTML = img;
+    if ($("guestLogo")) $("guestLogo").innerHTML = img;
+  }
+  if (ok(fu || u) && $("portalFootLogo")) {
+    $("portalFootLogo").src = fu || u;
+    $("portalFootLogo").style.display = "block";
+  }
+})();
+
+async function loadPortal(){
+  const params = new URLSearchParams(location.search);
+  if (params.get("error") === "oauth_not_configured") $("oauthNote").classList.remove("hidden");
+  const res = await fetch("/api/me", {cache:"no-store"});
+  const data = await res.json();
+  if (!data.oauth_configured) $("oauthNote").classList.remove("hidden");
+  if (!data.authenticated){
+    $("guestStage").classList.remove("hidden");
+    $("memberArea").classList.add("hidden");
+    return;
+  }
+  $("guestStage").classList.add("hidden");
+  $("memberArea").classList.remove("hidden");
+  $("userBar").innerHTML = `<span class="badge on">👤 ${esc(data.user.username)}</span>
+    <a class="btn sm" href="/admin" style="margin-left:8px">🛡️ Admin</a>
+    <button class="btn sm" onclick="logout()" style="margin-left:6px">Sign out</button>`;
+
+  const e = data.entitlement || {};
+  $("planCard").innerHTML = `<div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:10px">
+    <div><b>Plan: ${esc(e.plan || "Free")}</b><div class="meta">RAM ${e.ram_mb || 0} MB • ${e.vcpu || 0} vCPU • ${e.disk_gb || 0} GB Disk • ${e.ports || 0} Ports</div></div>
+    <div><span class="badge">${(data.servers || []).length} / ${e.max_servers || 1} servers</span></div>
+  </div>`;
+
+  const list = data.servers || [];
+  $("serversGrid").innerHTML = list.length ? list.map(s => {
+    const running = String(s.status).toLowerCase() === "running";
+    return `<div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <b>${esc(s.name)}</b>
+        <span class="badge ${running ? "on" : "off"}">● ${esc(s.status)}</span>
+      </div>
+      <div class="meta">${esc(String(s.kind).toUpperCase())} • ${esc(s.os || "")}<br>${s.ram_mb} MB RAM • ${s.vcpu} vCPU • ${s.disk_gb} GB</div>
+      <div class="actions">
+        <button class="btn sm" onclick="act('${esc(s.name)}','start')">▶ Start</button>
+        <button class="btn sm" onclick="act('${esc(s.name)}','restart')">🔄 Restart</button>
+        <button class="btn sm bad" onclick="act('${esc(s.name)}','stop')">⏹ Stop</button>
+      </div>
+    </div>`;
+  }).join("") : `<div class="card">You have no VPS servers yet. Run <code>__PREFIX__deploy</code> in Discord to create one!</div>`;
+}
+
+async function act(name, action){
+  const res = await fetch(`/api/me/servers/${encodeURIComponent(name)}/${action}`, {method:"POST"});
+  const data = await res.json();
+  if (!data.ok) alert(data.error || "Action failed");
+  await loadPortal();
+}
+
+async function logout(){
+  await fetch("/auth/logout", {method:"POST"});
+  location.reload();
+}
+
+loadPortal();
+</script>
+</body>
+</html>
